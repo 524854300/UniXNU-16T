@@ -1,0 +1,133 @@
+# UniXNU device repo for Meizu 16T (m928q / m1928, SM8150)
+# 基于 didazhiqian/UniXNU-cepheus-sxl47 改造（2026-12-11）。
+#
+# 数据来源（均为实机 dump / 原厂镜像，非猜测）：
+#   - D:\m928q-9008\refs\oosexgang\xnu-opencore\out\meizu16t\dump\
+#   - D:\m928q-9008\boot-orig.bin （原厂 boot.img，含完整 DTB）
+#
+# 关键差异（vs cepheus）：
+#   - 屏 1080x2232（cepheus 是 1080x2340）
+#   - 无 cust 分区！16T 分区表里没有 cust，payload 需刷到 custom(sda15)
+#     或随 boot.img 从 RAM 启动
+#   - framebuffer 地址 TODO：DTB 里 memory reg 为空（bootloader 动态填），
+#     必须从真机 UEFI 交接时读 boot_args->Video（见 TODO-MEASURE.md）
+#   - ADT 身份沿用 iPhone X (D22AP)，与 cepheus 8796 线一致
+
+[board]
+name = "meizu16t"
+soc = "SM8150"
+description = "Meizu 16T (m928q / m1928)"
+kit = "meizu16t"
+
+[ipsw]
+# 沿用 cepheus 8796 线验证过的 iPadOS 17.7.11 IPSW（SM8150 链路已通）。
+# 内核是 xnu-8796（iOS16 世代），ADT 身份走 iPhone X（见 [payload.adt]）。
+url = "https://updates.cdn-apple.com/2025SpringFCS/fullrestores/122-77166/DCA6CFE8-90E9-4B92-880D-3DE171798E40/iPad_Pro_HFR_17.7.11_21H461_Restore.ipsw"
+product = "iPad7,1"
+version = "17.7.11"
+build = "21H461"
+device_class = "j120ap"
+chip_id = 0x8011
+board_id = 12
+fetch = ["KernelCache", "DeviceTree", "StaticTrustCache", "Cryptex1,SystemTrustCache",
+         "OS", "Cryptex1,SystemOS"]
+
+[ipsw.sha256]
+"044-76040-038.dmg" = "3f99b859c9728379110b66657c7b15285bcb1925ad8b5726542e2cdcf8b1028d"
+"044-76034-038.dmg" = "b4908cde41d23e6bc05e6af51a2c9eeb00cf0f863a6a18b1600c96a3fd70414f"
+
+[kernel]
+# 关键决策：第一阶段复用 CEPHEUS machine config（SM8150 通用 GIC/timer/IPI），
+# 内核里没有设备专属硬编码，差异靠 ADT + device tree 传。
+# 因此 MACHINE_CONFIG=CEPHEUS，MACHINE_CONFIG 补丁原样保留，零改动。
+defconfig = "cepheus_defconfig"
+archives = [
+    "build-corecrypto-14.py",
+    "build-corecrypto-14.py --namespace",
+    "build-arm-driver.py ArmDTPlatform",
+    "build-arm-driver.py ArmCpu",
+    "build-arm-driver.py NativeAES",
+    "build-native-aes-bindings.py",
+    "prepare-storage-headers.py",
+    "build-arm-driver.py NativeUfs --unverified",
+    "build-arm-driver.py NativeRamBlock",
+    "build-libpthread-kernel.py",
+  ]
+
+[payload.adt]
+# 16T 专属 ADT：以 cepheus 脚本为底本，改分辨率和 dram，framebuffer 待实测。
+tool = "scripts/make-meizu16t-adt.py"
+# 实测：MemTotal 5647904 kB ≈ 5.38 GiB，6GB 变体（modem/hyp 预留）
+dram_size = "0x180000000"
+owned_memory_size = "0x20000000"
+cpu_regs = "0,0x100,0x200,0x300,0x400,0x500,0x600,0x700"
+packed_data_ramdisk = true
+# TODO_MEASURE: framebuffer 物理地址。16T 的 stock DTB 无 cont_splash_region，
+# 需在真机 UEFI 交接时读 boot_args->Video。回退值先用 nabu/cepheus 的 0x9c000000。
+fbcon_reg = "0x9c000000"
+fbcon_size = "0x2400000"
+fbcon_width = 1080
+fbcon_height = 2232        # 16T 实测（display.json）
+fbcon_stride = 4320        # 1080 * 4 (RGBA8888)
+root_match_volume_uuid = "04769d26-2ca0-4825-b443-e2e5f88300f2"
+ipad_identity = false
+iphone_identity = true     # 8796 线用 iPhone X 身份
+unique_chip_id = false
+
+[userdata]
+# TODO_MEASURE: 16T userdata LBA。dump 显示 userdata=/dev/block/sda16，
+# 需实机读 /sys/block/sda/sda16/start 和 size（4K LBA 需 /8）。
+# 先用 cepheus 值占位，实测后必须替换。
+first_lba = 0x7C000
+last_lba  = 0x1C47FFA
+lba_bytes = 4096
+windows = [
+  { name = "OS", component = "OS" },
+  { name = "SystemOS", component = "Cryptex1,SystemOS" },
+]
+
+[partition]
+# 16T 无 cust 分区。payload 镜像刷到 custom（/dev/block/sda15），
+# 或改用 fastboot boot 从 boot.img 承载（见 README）。
+payload_target = "custom"
+boot_mode = "fastboot-boot"
+
+[kernel.prelink]
+tool = "kits/NativePrelink/emit_prelink.py"
+kernel = "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf"
+kernelcache_sha256 = "f18b4df865405f2a287b84977d7aca745e056d656d9fc9df1662970ce2969de7"
+slide = "-0x1000000"
+early_security_init = "com.apple.driver.AppleMobileFileIntegrity=0xfffffff005ab4ae0"
+roots = [
+    "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+    "com.apple.driver.AppleARMPlatform",
+    "com.apple.driver.AppleARMWatchdogTimer",
+    "com.apple.driver.AppleAudioClockLibs",
+    "com.apple.driver.AppleEffaceableStorage",
+    "com.apple.driver.AppleIISController",
+    "com.apple.driver.AppleM2ScalerCSCDriver",
+    "com.apple.driver.AppleMobileFileIntegrity",
+    "com.apple.driver.ApplePMGR",
+    "com.apple.driver.IODARTFamily",
+    "com.apple.filesystems.apfs",
+    "com.apple.iokit.CoreAnalyticsFamily",
+    "com.apple.iokit.IOAVFamily",
+    "com.apple.iokit.IOAudio2Family",
+    "com.apple.iokit.IOCECFamily",
+    "com.apple.iokit.IOCryptoAcceleratorFamily",
+    "com.apple.iokit.IOGPUFamily",
+    "com.apple.iokit.IOHDCPFamily",
+    "com.apple.iokit.IOMobileGraphicsFamily",
+    "com.apple.iokit.IOReportFamily",
+    "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+    "com.apple.iokit.IOStorageFamily",
+    "com.apple.iokit.IOSurface",
+    "com.apple.kec.Libm",
+    "com.apple.kec.corecrypto",
+    "com.apple.kext.AppleMatch",
+    "com.apple.kext.CoreTrust",
+    "com.apple.security.AppleImage4",
+    "com.apple.security.sandbox",
+    "com.apple.iokit.IOHIDFamily",
+    "com.apple.iokit.IOHIDEventDriver",
+  ]
