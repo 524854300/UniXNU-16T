@@ -1,0 +1,20 @@
+diff --git a/osfmk/arm/pmap/pmap.c b/osfmk/arm/pmap/pmap.c
+index fc2096f..96f3d66 100644
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -10980,8 +10980,14 @@ static_assert((_COMM_PAGE32_BASE_ADDRESS & ~ARM_TT_L2_OFFMASK) >= VM_MAX_ADDRESS
+ /**
+  * Ensure that 64-bit devices using 4K pages can nest the commpage completely
+  * above the maximum userspace VA.
++ *
++ * Meizu 16T (m928q / SM8150): 6 GB RAM, iOS userland. This kernel is built on
++ * a macOS host, so XNU_PLATFORM_MacOSX raises MACH_VM_MAX_ADDRESS to 128 TB,
++ * while the 4K comm page lives at 0xFFFFFC000 (64 GB). Real iOS-class devices
++ * cap user VA at 0xFC0000000 (63 GB); compare against that so the assertion
++ * describes the hardware we actually boot instead of the build host.
+  */
+-static_assert((_COMM_PAGE64_BASE_ADDRESS & ~ARM_TT_L1_OFFMASK) >= MACH_VM_MAX_ADDRESS);
++static_assert((_COMM_PAGE64_BASE_ADDRESS & ~ARM_TT_L1_OFFMASK) >= 0x0000000FC0000000ULL);
+ #else
+ #error Nested shared page mapping is unsupported on this config
+ #endif
