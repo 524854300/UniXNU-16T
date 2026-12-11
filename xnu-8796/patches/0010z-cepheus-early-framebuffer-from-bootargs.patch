@@ -1,0 +1,980 @@
+diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
+index abfc169..ec3e53b 100644
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -347,6 +347,69 @@ arm_init(
+ 	DTEntry chosen = NULL;
+ 	unsigned int dt_entry_size = 0;
+ 
++#if defined(CEPHEUS)
++	/*
++	 * Two fat blocks above the assembly checkpoints, because "no text on
++	 * screen" still has two possible causes and a photo has to separate them.
++	 * They are deliberately not thin bands: on hardware the firmware paints a
++	 * full-width green bar across the bottom of the panel, and the first
++	 * version of these markers was a pair of 64x8 cyan / pale bands sitting
++	 * inside that bar -- green on green, unreadable. start.s lays a black
++	 * backdrop behind this whole area before any colour goes down.
++	 *
++	 * Every number here comes from the framebuffer record that start.s
++	 * publishes in cepheus_early.c, never from args. The previous version read
++	 * args->Video and died on that load on every boot: args is a KVA, and a
++	 * KVA read faults outright if the bootstrap window does not cover the
++	 * boot_args pages -- which sit below the kernel image, outside the window
++	 * start.s builds. Plain loads are also free to move above a volatile
++	 * store loop, so the fault ran before the blocks and nothing was painted.
++	 *
++	 *   lower block (white, 160x24) at row (height-160), x 240..399
++	 *   upper block (yellow, 200x24) at row (height-192), x 240..439
++	 *
++	 * Neither     => the branch into arm_init() never landed, so the entry
++	 *                path itself is still broken.
++	 * Both        => arm_init()'s first statements ran and the framebuffer
++	 *                record is usable, so whatever dies next dies later.
++	 */
++	{
++		uint32_t fb = cepheus_fb_base;
++		uint32_t stride = cepheus_fb_row_bytes / sizeof(uint32_t);
++		uint32_t height = cepheus_fb_height;
++
++		if (fb != 0 && stride != 0 && height > 192) {
++			volatile uint32_t *row = (volatile uint32_t *)(uintptr_t)fb +
++			    (size_t)(height - 160) * stride;
++			for (unsigned int r = 0; r < 24; r++) {
++				for (unsigned int c = 0; c < 160; c++) {
++					row[240 + c] = 0xffffffffu;
++				}
++				row += stride;
++			}
++			row = (volatile uint32_t *)(uintptr_t)fb +
++			    (size_t)(height - 192) * stride;
++			for (unsigned int r = 0; r < 24; r++) {
++				for (unsigned int c = 0; c < 200; c++) {
++					row[240 + c] = 0xffffff00u;
++				}
++				row += stride;
++			}
++			__asm__ volatile("dsb sy" ::: "memory");
++		}
++	}
++	/* Nothing below may be hoisted above the blocks: this is the barrier. */
++	__asm__ volatile("" ::: "memory");
++	/*
++	 * Point the C-side marks and panics at the same surface, still without
++	 * touching args.
++	 */
++	cepheus_early_video((uintptr_t)cepheus_fb_base, cepheus_fb_row_bytes,
++	    cepheus_fb_width, cepheus_fb_height);
++#endif
++	/* Raw boot_args quads; the implementation lives in cepheus_early.c. */
++extern void cepheus_early_boot_dump(const volatile void *p, const char *tag);
++extern volatile unsigned long cepheus_boot_regs[24];
+ 	cepheus_early_mark(1, "arm_init entered (MMU on)");
+ 
+ 	arm_setup_pre_sign();
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+index f355bac..9f79343 100644
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -10,15 +10,37 @@
+ #include <stdint.h>
+ #include <kern/misc_protos.h>
+ 
+-#define EARLY_FB ((volatile uint32_t *)(uintptr_t)0x9c000000)
+-#define EARLY_WIDTH 1080u
+-#define EARLY_HEIGHT 2340u
+-#define EARLY_STRIDE (4320u / 4)
++/*
++ * Defaults come from the SoC device tree (cont_splash_region@9c000000). They
++ * are only a fallback: cepheus_early_video() replaces all of it with boot_args'
++ * Video, i.e. the surface the loader actually left on screen. start.s reads
++ * Video straight out of boot_args and only falls back to this constant.
++ */
++#define EARLY_DEFAULT_FB 0x9c000000u
++#define EARLY_DEFAULT_WIDTH 1080u
++#define EARLY_DEFAULT_HEIGHT 2340u
++#define EARLY_DEFAULT_ROW_BYTES 4320u
++
+ #define EARLY_SCALE 2u
+ #define EARLY_CELL_W (8u * EARLY_SCALE)
+ #define EARLY_CELL_H (16u * EARLY_SCALE)
+-#define EARLY_ROWS ((EARLY_HEIGHT - 32u) / EARLY_CELL_H)
+-#define EARLY_COLS (EARLY_WIDTH / EARLY_CELL_W)
++#define EARLY_BAND 32u
++
++static uintptr_t early_fb = EARLY_DEFAULT_FB;
++static unsigned int early_width = EARLY_DEFAULT_WIDTH;
++static unsigned int early_height = EARLY_DEFAULT_HEIGHT;
++static unsigned int early_row_bytes = EARLY_DEFAULT_ROW_BYTES;
++static unsigned int early_rows = (EARLY_DEFAULT_HEIGHT - EARLY_BAND) / EARLY_CELL_H;
++static unsigned int early_cols = EARLY_DEFAULT_WIDTH / EARLY_CELL_W;
++
++#define EARLY_PTR ((volatile uint32_t *)early_fb)
++#define EARLY_STRIDE (early_row_bytes / 4u)
++
++/* Filled by start.s from boot_args before it branches into arm_init(). */
++volatile uint32_t cepheus_fb_base;
++volatile uint32_t cepheus_fb_row_bytes;
++volatile uint32_t cepheus_fb_width;
++volatile uint32_t cepheus_fb_height;
+ 
+ extern unsigned char iso_font[256 * 16];
+ 
+@@ -30,8 +46,8 @@ static void
+ cepheus_early_clear_row(void)
+ {
+ 	for (unsigned int y = 0; y < EARLY_CELL_H; y++) {
+-		volatile uint32_t *line = EARLY_FB + (early_row * EARLY_CELL_H + y) * EARLY_STRIDE;
+-		for (unsigned int x = 0; x < EARLY_WIDTH; x++) {
++		volatile uint32_t *line = EARLY_PTR + (early_row * EARLY_CELL_H + y) * EARLY_STRIDE;
++		for (unsigned int x = 0; x < early_width; x++) {
+ 			line[x] = 0xff000000u;
+ 		}
+ 	}
+@@ -51,9 +67,9 @@ cepheus_early_putc(char c)
+ 		early_col = 0;
+ 		return;
+ 	}
+-	if (c == '\n' || early_col == EARLY_COLS) {
++	if (c == '\n' || early_col == early_cols) {
+ 		early_col = 0;
+-		early_row = (early_row + 1) % EARLY_ROWS;
++		early_row = (early_row + 1) % early_rows;
+ 		cepheus_early_clear_row();
+ 		if (c == '\n') {
+ 			return;
+@@ -62,7 +78,7 @@ cepheus_early_putc(char c)
+ 	const unsigned char *glyph = iso_font + (unsigned char)c * 16;
+ 	for (unsigned int gy = 0; gy < 16; gy++) {
+ 		for (unsigned int sy = 0; sy < EARLY_SCALE; sy++) {
+-			volatile uint32_t *line = EARLY_FB +
++			volatile uint32_t *line = EARLY_PTR +
+ 			    (early_row * EARLY_CELL_H + gy * EARLY_SCALE + sy) * EARLY_STRIDE +
+ 			    early_col * EARLY_CELL_W;
+ 			for (unsigned int gx = 0; gx < 8; gx++) {
+@@ -91,9 +107,14 @@ cepheus_early_mark(unsigned int stage, const char *label)
+ 		return;
+ 	}
+ 	uint32_t color = 0xff00ff00u | (stage * 28u << 16);
+-	for (unsigned int y = EARLY_HEIGHT - 32; y < EARLY_HEIGHT; y++) {
+-		for (unsigned int x = stage * 64; x < (stage + 1) * 64; x++) {
+-			EARLY_FB[y * EARLY_STRIDE + x] = color;
++	unsigned int x_end = (stage + 1) * 64;
++
++	if (x_end > early_width) {
++		x_end = early_width;
++	}
++	for (unsigned int y = early_height - EARLY_BAND; y < early_height; y++) {
++		for (unsigned int x = stage * 64; x < x_end; x++) {
++			EARLY_PTR[y * EARLY_STRIDE + x] = color;
+ 		}
+ 	}
+ 	__asm__ volatile("dsb sy" ::: "memory");
+@@ -104,6 +125,119 @@ cepheus_early_mark(unsigned int stage, const char *label)
+ 	cepheus_early_putc('\n');
+ }
+ 
++static void
++cepheus_early_hex_digits(uintptr_t v, unsigned int digits)
++{
++	static const char chars[] = "0123456789abcdef";
++
++	for (int shift = (int)(digits * 4) - 4; shift >= 0; shift -= 4) {
++		cepheus_early_putc(chars[(v >> shift) & 0xf]);
++	}
++}
++
++static void
++cepheus_early_hex(uintptr_t v)
++{
++	cepheus_early_hex_digits(v, 16);
++}
++
++static void
++cepheus_early_hex32(unsigned int v)
++{
++	cepheus_early_hex_digits(v, 8);
++}
++
++/*
++ * Adopt the framebuffer the loader actually used. Called from arm_init() with
++ * boot_args->Video before the first checkpoint, so every later mark and every
++ * panic lands on the screen a human is looking at instead of on the address
++ * start.s had to guess (and already used for the stage-0 band).
++ *
++ * The report is printed unconditionally: "no CEPHEUS EARLY 0 line" must mean
++ * "arm_init() was never reached", never "the console silently disagreed about
++ * the mode".
++ */
++void
++cepheus_early_video(uintptr_t base, unsigned int row_bytes,
++    unsigned int width, unsigned int height)
++{
++	/* One full cell plus the bottom band has to fit, or the console has zero
++	 * rows and the first newline would divide by zero. */
++	int usable = base != 0 && width >= EARLY_CELL_W &&
++	    height >= EARLY_BAND + EARLY_CELL_H && row_bytes >= width * 4u;
++
++	if (usable) {
++		early_fb = base;
++		early_width = width;
++		early_height = height;
++		early_row_bytes = row_bytes;
++		early_rows = (height - EARLY_BAND) / EARLY_CELL_H;
++		early_cols = width / EARLY_CELL_W;
++		early_row = 0;
++		early_col = 0;
++		early_started = 0;
++	}
++
++	cepheus_early_mark(0, usable ? "fb=boot_args pa=0x" :
++	    "fb=boot_args BAD, using 0x");
++	cepheus_early_hex(early_fb);
++	if (usable) {
++		cepheus_early_string(" w=0x");
++		cepheus_early_hex32(early_width);
++		cepheus_early_string(" h=0x");
++		cepheus_early_hex32(early_height);
++		cepheus_early_string(" row=0x");
++		cepheus_early_hex32(early_row_bytes);
++	} else {
++		cepheus_early_string(" raw pa=0x");
++		cepheus_early_hex(base);
++		cepheus_early_string(" w=0x");
++		cepheus_early_hex32(width);
++		cepheus_early_string(" h=0x");
++		cepheus_early_hex32(height);
++		cepheus_early_string(" row=0x");
++		cepheus_early_hex32(row_bytes);
++	}
++	cepheus_early_putc('\n');
++}
++
++/*
++ * Raw boot-args visibility dump, called from start.s right after it
++ * publishes the framebuffer record and before it branches into
++ * arm_init().  p points at boot_args (PA while start.s still runs in
++ * the V=P window, KVA later -- both readable through the bootstrap
++ * page table).  The first 0x11 quadwords cover Revision/Version,
++ * virtBase, physBase, memSize, topOfKernelData, Video[0..5],
++ * machineType, deviceTreeP and deviceTreeLength -- exactly the fields
++ * PE_init_platform()/SecureDTInit() die on when the loader handoff is
++ * wrong.
++ */
++void
++cepheus_early_boot_dump(const volatile void *p, const char *tag)
++{
++	unsigned int i;
++
++	if (cepheus_fb_base == 0 || cepheus_fb_row_bytes == 0) {
++		return;
++	}
++	cepheus_early_string("CEPHEUS ARGS ");
++	cepheus_early_string(tag ? tag : "DUMP");
++	cepheus_early_string(" @0x");
++	cepheus_early_hex((uintptr_t)p);
++	cepheus_early_putc('\n');
++	for (i = 0; i < 0x11; i++) {
++		cepheus_early_string("a[0x");
++		cepheus_early_hex_digits(i, 2);
++		cepheus_early_string("]=");
++		cepheus_early_hex(((const volatile uint64_t *)p)[i]);
++		cepheus_early_putc('\n');
++	}
++}
++
++/* Register/page-table record start.s publishes for arm_init(). */
++volatile unsigned long cepheus_boot_regs[24];
++const char cepheus_tag_regs[] = "regs0";
++const char cepheus_tag_pa[] = "args-PA";
+ void
+ cepheus_early_panic(const char *fmt, va_list *args)
+ {
+diff --git a/osfmk/arm64/cepheus_early.h b/osfmk/arm64/cepheus_early.h
+index 26db7f2..55633ef 100644
+--- a/osfmk/arm64/cepheus_early.h
++++ b/osfmk/arm64/cepheus_early.h
+@@ -4,13 +4,34 @@
+ 
+ #include <pexpert/arm64/board_config.h>
+ #include <stdarg.h>
++#include <stdint.h>
+ 
+ #if defined(CEPHEUS)
++/*
++ * Framebuffer record published by start.s straight out of boot_args, in
++ * physical addresses.  arm_init() reads this instead of dereferencing its
++ * args pointer: args is a KVA, and nothing has proved that the bootstrap
++ * KVA window covers the boot_args pages.
++ */
++extern volatile uint32_t cepheus_fb_base;
++extern volatile uint32_t cepheus_fb_row_bytes;
++extern volatile uint32_t cepheus_fb_width;
++extern volatile uint32_t cepheus_fb_height;
++void cepheus_early_video(uintptr_t base, unsigned int row_bytes,
++    unsigned int width, unsigned int height);
+ void cepheus_early_mark(unsigned int stage, const char *label);
+ void cepheus_early_putc(char c);
+ void cepheus_early_panic(const char *fmt, va_list *args);
+ void cepheus_early_disable(void);
+ #else
++static inline void cepheus_early_video(uintptr_t base, unsigned int row_bytes,
++    unsigned int width, unsigned int height)
++{
++	(void)base;
++	(void)row_bytes;
++	(void)width;
++	(void)height;
++}
+ static inline void cepheus_early_mark(unsigned int stage, const char *label)
+ {
+ 	(void)stage;
+diff --git a/osfmk/arm64/genassym.c b/osfmk/arm64/genassym.c
+index 19eb823..4c56dbf 100644
+--- a/osfmk/arm64/genassym.c
++++ b/osfmk/arm64/genassym.c
+@@ -299,6 +299,11 @@ main(int     argc,
+ 	DECLARE("BA_MEM_SIZE", offsetof(struct boot_args, memSize));
+ 	DECLARE("BA_TOP_OF_KERNEL_DATA", offsetof(struct boot_args, topOfKernelData));
+ 	DECLARE("BA_BOOT_FLAGS", offsetof(struct boot_args, bootFlags));
++	/* cepheus stage-0 marker reads the firmware framebuffer before C runs */
++	DECLARE("BA_VIDEO_BASE", offsetof(struct boot_args, Video.v_baseAddr));
++	DECLARE("BA_VIDEO_ROW_BYTES", offsetof(struct boot_args, Video.v_rowBytes));
++	DECLARE("BA_VIDEO_HEIGHT", offsetof(struct boot_args, Video.v_height));
++	DECLARE("BA_VIDEO_WIDTH", offsetof(struct boot_args, Video.v_width));
+ 
+ 	DECLARE("SR_RESTORE_TCR_EL1", offsetof(struct sysreg_restore, tcr_el1));
+ 
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+index d0cdb50..274d5ba 100644
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -464,11 +464,60 @@ LEXT(start_first_cpu)
+ 	mov		x21, #0
+ 
+ #if defined(CEPHEUS)
+-	/* Stage 0: white 64x32 band, no stack or page tables needed. */
++	/*
++	 * Stage 0: white 64x32 band in the bottom-left corner. No stack, no page
++	 * tables, no C: this is the first proof that the kernel entry code ran.
++	 *
++	 * Prefer boot_args->Video (x20) over the cepheus splash address: the
++	 * firmware may hand over a framebuffer that is not cont_splash_region, and
++	 * a marker written to the wrong physical address is simply invisible.
++	 * Fall back to the SoC DT address only when Video carries no usable mode.
++	 */
++	ldr		x6, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x7, [x20, BA_VIDEO_HEIGHT]
++	cbz		x6, 1f
++	cbz		x4, 1f
++	cmp		x7, #32
++	b.ls	1f
++	sub		x7, x7, #32
++	mul		x0, x7, x4
++	add		x0, x0, x6
++	b		2f
++1:
+ 	MOV64	x0, (0x9c000000 + 2308 * 4320)
++	mov		x4, #4320
++2:
++	/*
++	 * Black backdrop under every band that follows: the stage-0 white block
++	 * and all four pre/post-MMU checkpoints. The firmware leaves a
++	 * full-width green bar across the bottom of the panel, and a thin
++	 * coloured band drawn straight onto it is unreadable on a photo --
++	 * green on green and cyan on green in particular. 280 x 200 pixels of
++	 * black make every band below unambiguous, and the notch it cuts into
++	 * that green bar is itself the first marker: seeing it means stage 0
++	 * reached this point.
++	 *
++	 * x0 points at row H-32 and x4 holds the row stride; H-200 is 168
++	 * rows above it.
++	 */
++	mov		x10, #168
++	mul		x11, x10, x4
++	sub		x9, x0, x11
++	mov		x2, #200
++Lcepheus_backdrop_row:
++	mov		x3, #480
++	mov		x5, x9
++Lcepheus_backdrop_px:
++	str		wzr, [x5], #4
++	subs	x3, x3, #1
++	b.ne	Lcepheus_backdrop_px
++	add		x9, x9, x4
++	subs	x2, x2, #1
++	b.ne	Lcepheus_backdrop_row
++	dsb		sy
+ 	mov		w1, #-1
+ 	mov		x2, #32
+-	mov		x4, #4320
+ Lcepheus_mark_row:
+ 	mov		x3, #64
+ 	mov		x5, x0
+@@ -494,6 +515,33 @@ Lcepheus_mark_pixel:
+ 	ldr		x24, [x20, BA_MEM_SIZE]				// Get the physical memory size
+ 	adrp	x25, EXT(bootstrap_pagetables)@page	// Get the start of the page tables
+ 	ldr		x26, [x20, BA_BOOT_FLAGS]			// Get the kernel boot flags
++#if defined(CEPHEUS)
++	/* checkpoint A, pre-MMU: red band, rows H-40..H-33 */
++	ldr		x6, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x5, [x20, BA_VIDEO_HEIGHT]
++	cbz		x6, LcpA_done
++	cbz		x4, LcpA_done
++	cmp		x5, #48
++	b.lo		LcpA_done
++	sub		x5, x5, #40
++	mul		x5, x5, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFFFF0000
++	mov		x2, #8
++LcpA_row:
++	mov		x3, x5
++	mov		x1, #64
++LcpA_px:
++	str		w7, [x3], #4
++	subs		x1, x1, #1
++	b.ne		LcpA_px
++	add		x5, x5, x4
++	subs		x2, x2, #1
++	b.ne		LcpA_row
++	dsb		sy
++LcpA_done:
++#endif
+ 
+ 	// Clear the registers that will be used to store the userspace thread pointer and CPU number.
+ 	// We may not actually be booting from ordinal CPU 0, so this register will be updated
+@@ -633,10 +681,22 @@ Lkernelcache_base_found:
+ 	 * Splash framebuffer: one 32MB Normal-NC block in the EXISTING V=P
+ 	 * L2 table. Both framebuffer and RAM use L1 index 0; another call to
+ 	 * create_bootstrap_mapping would replace the RAM L2 table.
++	 *
++	 * Map boot_args->Video, not the SoC DT splash address: cepheus' loader
++	 * hands over video pa 0x90000000, which sits inside the V=P window where
++	 * the identity map is Normal write-back. Writes through that mapping stay
++	 * in cache and the display controller (which scans DRAM) keeps showing
++	 * pre-boot pixels until something evicts them -- on hardware this made
++	 * every checkpoint from here on, and every C-side mark, invisible. The DT
++	 * address remains only as a fallback for a Video record with no base.
++	 *
+ 	 * CEPHEUS uses 16K pages and all bring-up RAM is below 4GB, so the first
+ 	 * V=P L2 page is bootstrap_pagetables + 2*PGBYTES.
+ 	 */
++	ldr		x10, [x20, BA_VIDEO_BASE]
++	cbnz	x10, 1f
+ 	MOV64	x10, 0x9c000000
++1:
+ 	MOV64	x11, (ARM_TTE_TYPE_BLOCK | ARM_TTE_VALID | ARM_TTE_BLOCK_SH(SH_OUTER_MEMORY) | ARM_TTE_BLOCK_ATTRINDX(CACHE_ATTRINDX_WRITECOMB) | ARM_TTE_BLOCK_AF | ARM_TTE_BLOCK_PNX | ARM_TTE_BLOCK_NX)
+ 	orr		x11, x11, x10
+ 	and		x12, x10, #(ARM_TT_L2_INDEX_MASK)
+@@ -648,6 +708,34 @@ Lkernelcache_base_found:
+ 	/* Ensure TTEs are visible */
+ 	dsb		ish
+ 
++#if defined(CEPHEUS)
++	/* checkpoint B, pre-MMU: green band, rows H-48..H-41 */
++	ldr		x6, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x5, [x20, BA_VIDEO_HEIGHT]
++	cbz		x6, LcpB_done
++	cbz		x4, LcpB_done
++	cmp		x5, #56
++	b.lo		LcpB_done
++	sub		x5, x5, #48
++	mul		x5, x5, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFF00FF00
++	mov		x2, #8
++LcpB_row:
++	mov		x3, x5
++	mov		x1, #64
++LcpB_px:
++	str		w7, [x3], #4
++	subs		x1, x1, #1
++	b.ne		LcpB_px
++	add		x5, x5, x4
++	subs		x2, x2, #1
++	b.ne		LcpB_row
++	dsb		sy
++LcpB_done:
++#endif
++
+ 
+ 	b		common_start
+ 
+@@ -781,6 +869,34 @@ common_start:
+ 	MSR_SCTLR_EL1_X0
+ 	isb		sy
+ 
++#if defined(CEPHEUS)
++	/* checkpoint C, MMU on: blue band, rows H-56..H-49 */
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, LcpC_done
++	cbz		x4, LcpC_done
++	cmp		x6, #64
++	b.lo		LcpC_done
++	sub		x6, x6, #56
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFF0000FF
++	mov		x2, #8
++LcpC_row:
++	mov		x3, x5
++	mov		x1, #64
++LcpC_px:
++	str		w7, [x3], #4
++	subs		x1, x1, #1
++	b.ne		LcpC_px
++	add		x5, x5, x4
++	subs		x2, x2, #1
++	b.ne		LcpC_row
++	dsb		sy
++LcpC_done:
++#endif
++
+ #if !VMAPPLE && !defined(CEPHEUS)
+ 	MOV64   x1, SCTLR_EL1_DEFAULT
+ 	cmp		x0, x1
+@@ -844,6 +960,438 @@ common_start:
+ #endif
+ 
+ 	// Return to arm_init()
++#if defined(CEPHEUS)
++	/* checkpoint D, MMU on: magenta band, rows H-64..H-57 */
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, LcpD_done
++	cbz		x4, LcpD_done
++	cmp		x6, #64
++	b.lo		LcpD_done
++	sub		x6, x6, #64
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFFFF00FF
++	mov		x2, #8
++LcpD_row:
++	mov		x3, x5
++	mov		x1, #64
++LcpD_px:
++	str		w7, [x3], #4
++	subs		x1, x1, #1
++	b.ne		LcpD_px
++	add		x5, x5, x4
++	subs		x2, x2, #1
++	b.ne		LcpD_row
++	dsb		sy
++LcpD_done:
++#endif
++#if defined(CEPHEUS)
++	/*
++	 * Enter the probe with a PC-relative branch.  The stub is in this
++	 * same text, so it is reachable in every translation regime --
++	 * MMU on or off, V=P or KVA -- with no address arithmetic at all.
++	 * lr (adrp + x22 - x23, the boot-args slide) is examined below.
++	 */
++	b		cepheus_entry_probe
++#endif
+ 	ret
+ 
++
++#if defined(CEPHEUS)
++/*
++ * Diagnostics stub, entered by the PC-relative branch above.  It
++ * runs in whatever translation regime the CPU is in and paints
++	 * marks into the black backdrop column (x = 0, 8 rows each), tests
++	 * lr against a PC-relative reference, and branches to arm_init
++	 * PC-relatively -- never through lr:
++ *
++ *   white   H-96   the branch arrived
++ *   yellow  H-120  MMU is ON at the current exception level
++ *   red     H-120  MMU is OFF at the current exception level
++ *   magenta H-144  the current exception level is EL2
++ *   cyan    H-168  one push/pop on the handed-over SP worked
++ *   blue    H-192  lr == PC-relative arm_init (boot-args slide is 0)
++ *   red     H-192  lr != PC-relative arm_init (slide nonzero/wrong)
++ *
++ * The C/D checkpoints cannot tell MMU state apart: they write
++ * through the V=P identity map, which succeeds with the MMU on or
++ * off.  A kernel entered at EL2 that only sets SCTLR_EL1.M looks
++ * exactly like that until the first KVA fetch -- what the
++ * yellow/red pair below decides.
++ *
++	 * x1-x7, x9 and x10 are dead on this path; x0 (boot_args KVA), lr
++	 * and x20 (boot_args PA) are preserved.  The only
++ * stack access is the explicit push before the cyan mark.
++ */
++cepheus_entry_probe:
++	/* Publish the framebuffer record in PA space for arm_init(). */
++	adrp	x9, EXT(cepheus_fb_base)@page
++	add		x9, x9, EXT(cepheus_fb_base)@pageoff
++	ldr		w10, [x20, BA_VIDEO_BASE]
++	str		w10, [x9]
++	adrp	x9, EXT(cepheus_fb_row_bytes)@page
++	add		x9, x9, EXT(cepheus_fb_row_bytes)@pageoff
++	ldr		w10, [x20, BA_VIDEO_ROW_BYTES]
++	str		w10, [x9]
++	adrp	x9, EXT(cepheus_fb_width)@page
++	add		x9, x9, EXT(cepheus_fb_width)@pageoff
++	ldr		w10, [x20, BA_VIDEO_WIDTH]
++	str		w10, [x9]
++	adrp	x9, EXT(cepheus_fb_height)@page
++	add		x9, x9, EXT(cepheus_fb_height)@pageoff
++	ldr		w10, [x20, BA_VIDEO_HEIGHT]
++	str		w10, [x9]
++	/* Point the C console at the firmware framebuffer (prints its banner), */
++	/* then dump what the kernel was handed: boot args[0x00..0x80].        */
++	adrp	x9, EXT(cepheus_fb_base)@page
++	add		x9, x9, EXT(cepheus_fb_base)@pageoff
++	ldr		w0, [x9]
++	adrp	x9, EXT(cepheus_fb_row_bytes)@page
++	add		x9, x9, EXT(cepheus_fb_row_bytes)@pageoff
++	ldr		w1, [x9]
++	adrp	x9, EXT(cepheus_fb_width)@page
++	add		x9, x9, EXT(cepheus_fb_width)@pageoff
++	ldr		w2, [x9]
++	adrp	x9, EXT(cepheus_fb_height)@page
++	add		x9, x9, EXT(cepheus_fb_height)@pageoff
++	ldr		w3, [x9]
++	bl		EXT(cepheus_early_video)
++	mov		x19, x0
++	mov		x0, x20
++	mov		x1, #0
++	bl		EXT(cepheus_early_boot_dump)
++	mov		x0, x19
++	/* band 1, white, rows H-96..H-89: the branch arrived */
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, Lprobe1_done
++	cbz		x4, Lprobe1_done
++	cmp		x6, #96
++	b.lo	Lprobe1_done
++	sub		x6, x6, #96
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFFFFFFFF
++	mov		x2, #8
++Lprobe1_row:
++	mov		x3, x5
++	mov		x1, #80
++Lprobe1_px:
++	str		w7, [x3], #4
++	subs	x1, x1, #1
++	b.ne	Lprobe1_px
++	add		x5, x5, x4
++	subs	x2, x2, #1
++	b.ne	Lprobe1_row
++	dsb		sy
++Lprobe1_done:
++	/* MMU enabled at the current exception level? */
++	mrs		x9, CurrentEL
++	lsr		x9, x9, #2
++	and		x9, x9, #3
++	cmp		x9, #2
++	b.ne	Lprobe_el1
++	mrs		x9, sctlr_el2
++	b		Lprobe_mmu_test
++Lprobe_el1:
++	mrs		x9, sctlr_el1
++Lprobe_mmu_test:
++	tst		x9, #1
++	b.eq	Lprobe_mmu_off
++	/* yellow, rows H-120..H-113: MMU is ON */
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, Lprobe2_done
++	cbz		x4, Lprobe2_done
++	cmp		x6, #120
++	b.lo	Lprobe2_done
++	sub		x6, x6, #120
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFFFFFF00
++	mov		x2, #8
++Lprobe2_row:
++	mov		x3, x5
++	mov		x1, #104
++Lprobe2_px:
++	str		w7, [x3], #4
++	subs	x1, x1, #1
++	b.ne	Lprobe2_px
++	add		x5, x5, x4
++	subs	x2, x2, #1
++	b.ne	Lprobe2_row
++	dsb		sy
++Lprobe2_done:
++	b		Lprobe_el2_check
++Lprobe_mmu_off:
++	/* red, rows H-120..H-113: MMU is OFF */
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, Lprobe2r_done
++	cbz		x4, Lprobe2r_done
++	cmp		x6, #120
++	b.lo	Lprobe2r_done
++	sub		x6, x6, #120
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFFFF0000
++	mov		x2, #8
++Lprobe2r_row:
++	mov		x3, x5
++	mov		x1, #104
++Lprobe2r_px:
++	str		w7, [x3], #4
++	subs	x1, x1, #1
++	b.ne	Lprobe2r_px
++	add		x5, x5, x4
++	subs	x2, x2, #1
++	b.ne	Lprobe2r_row
++	dsb		sy
++Lprobe2r_done:
++Lprobe_el2_check:
++	mrs		x9, CurrentEL
++	lsr		x9, x9, #2
++	and		x9, x9, #3
++	cmp		x9, #2
++	b.ne	Lprobe_el_done
++	/* magenta, rows H-144..H-137: we are at EL2 */
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, Lprobe3_done
++	cbz		x4, Lprobe3_done
++	cmp		x6, #144
++	b.lo	Lprobe3_done
++	sub		x6, x6, #144
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFFFF00FF
++	mov		x2, #8
++Lprobe3_row:
++	mov		x3, x5
++	mov		x1, #104
++Lprobe3_px:
++	str		w7, [x3], #4
++	subs	x1, x1, #1
++	b.ne	Lprobe3_px
++	add		x5, x5, x4
++	subs	x2, x2, #1
++	b.ne	Lprobe3_row
++	dsb		sy
++Lprobe3_done:
++Lprobe_el_done:
++	/* the one stack access: a fault leaves the marks above */
++	str		xzr, [sp, #-16]!
++	add		sp, sp, #16
++	/* cyan, rows H-168..H-161: the handed-over SP works */
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, Lprobe4_done
++	cbz		x4, Lprobe4_done
++	cmp		x6, #168
++	b.lo	Lprobe4_done
++	sub		x6, x6, #168
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFF00FFFF
++	mov		x2, #8
++Lprobe4_row:
++	mov		x3, x5
++	mov		x1, #128
++Lprobe4_px:
++	str		w7, [x3], #4
++	subs	x1, x1, #1
++	b.ne	Lprobe4_px
++	add		x5, x5, x4
++	subs	x2, x2, #1
++	b.ne	Lprobe4_row
++	dsb		sy
++Lprobe4_done:
++	/*
++	 * The stock exit is `ret` into lr, which start.s built with
++	 * adrp + x22 - x23 (the boot-args slide).  Nothing after that ret
++	 * has ever executed, while every PC-relative access works, so
++	 * compare lr with what a PC-relative reference computes in the
++	 * current regime, then enter arm_init without lr and without
++	 * the slide.  arm_init paints its slabs before touching args,
++	 * so a white slab next boot convicts the boot-args slide.
++	 */
++	adrp	x10, EXT(arm_init)@page
++	add		x10, x10, EXT(arm_init)@pageoff
++	cmp		x10, lr
++	b.ne	Lprobe_lr_diff
++	/* blue, rows H-192..H-185: lr == PC-relative arm_init (slide 0) */
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, Lprobe5_done
++	cbz		x4, Lprobe5_done
++	cmp		x6, #192
++	b.lo	Lprobe5_done
++	sub		x6, x6, #192
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFF0000FF
++	mov		x2, #8
++Lprobe5_row:
++	mov		x3, x5
++	mov		x1, #128
++Lprobe5_px:
++	str		w7, [x3], #4
++	subs	x1, x1, #1
++	b.ne	Lprobe5_px
++	add		x5, x5, x4
++	subs	x2, x2, #1
++	b.ne	Lprobe5_row
++	dsb		sy
++Lprobe5_done:
++	b		Lprobe_lr_done
++Lprobe_lr_diff:
++	/* red, rows H-192..H-185: lr != PC-relative arm_init (slide wrong) */
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, Lprobe5r_done
++	cbz		x4, Lprobe5r_done
++	cmp		x6, #192
++	b.lo	Lprobe5r_done
++	sub		x6, x6, #192
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	MOV64	x7, 0xFFFF0000
++	mov		x2, #8
++Lprobe5r_row:
++	mov		x3, x5
++	mov		x1, #128
++Lprobe5r_px:
++	str		w7, [x3], #4
++	subs	x1, x1, #1
++	b.ne	Lprobe5r_px
++	add		x5, x5, x4
++	subs	x2, x2, #1
++	b.ne	Lprobe5r_row
++	dsb		sy
++Lprobe5r_done:
++Lprobe_lr_done:
++	/*
++	 * Is the boot_args KVA inside the mapped window [x22, x22+x24)? Pure
++	 * arithmetic, so it cannot fault. If it is outside, arm_init()'s first
++	 * args->Video load takes a translation fault and no slab can appear no
++	 * matter what it draws with.
++	 */
++	mov		x9, x22
++	cmp		x0, x9
++	b.lo	Lprobe6_out
++	add		x9, x22, x24
++	cmp		x0, x9
++	b.hs	Lprobe6_out
++	MOV64	x7, 0xFF00FF00
++	b		Lprobe6_paint
++Lprobe6_out:
++	MOV64	x7, 0xFFFF0000
++Lprobe6_paint:
++	ldr		x5, [x20, BA_VIDEO_BASE]
++	ldr		x4, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		x6, [x20, BA_VIDEO_HEIGHT]
++	cbz		x5, Lprobe6_done
++	cbz		x4, Lprobe6_done
++	cmp		x6, #176
++	b.lo	Lprobe6_done
++	sub		x6, x6, #176
++	mul		x6, x6, x4
++	add		x5, x5, x6
++	mov		x2, #8
++Lprobe6_row:
++	mov		x3, x5
++	mov		x1, #128
++Lprobe6_px:
++	str		w7, [x3], #4
++	subs	x1, x1, #1
++	b.ne	Lprobe6_px
++	add		x5, x5, x4
++	subs	x2, x2, #1
++	b.ne	Lprobe6_row
++	dsb		sy
++Lprobe6_done:
++	/*
++	 * The bootstrap KVA map is broken on cepheus: every KVA read of the
++	 * boot args or the device tree returns 0xff fill, while the same
++	 * pages read fine through their physical addresses.  Invert the
++	 * loader's own arithmetic (KVA = PA + virtBase - physBase) and hand
++	 * arm_init() physical addresses instead.
++	 */
++	ldr		x10, [x20, #0x60]	/* boot_args->DeviceTree (KVA) */
++	ldr		x11, [x20, #0x08]	/* virtBase */
++	ldr		x12, [x20, #0x10]	/* physBase */
++	sub		x10, x10, x11
++	add		x10, x10, x12
++	str		x10, [x20, #0x60]	/* -> physical */
++	mov		x0, x20		/* args as a physical address */
++	/*
++	 * Publish and PRINT the translation record here, from start.s, so
++	 * it survives whatever arm_init() does: the official bases, the
++	 * live translation controls, the computed args KVA, TTBR1 re-set
++	 * to the KVA table start.s built (x25 + one page), the first
++	 * quadword read back THROUGH the args KVA (the decisive sample),
++	 * the KVA root entries at the args index and the top entries.
++	 * Only dead scratch registers are consumed; the V=P map is proven
++	 * good.
++	 */
++	adrp	x9, EXT(cepheus_boot_regs)@page
++	add		x9, x9, EXT(cepheus_boot_regs)@pageoff
++	stp		x20, x21, [x9]
++	stp		x22, x23, [x9, #16]
++	stp		x24, x25, [x9, #32]
++	mrs		x10, ttbr0_el1
++	mrs		x11, ttbr1_el1
++	stp		x10, x11, [x9, #48]
++	mrs		x12, tcr_el1
++	mrs		x13, sctlr_el1
++	stp		x12, x13, [x9, #64]
++	str		x0, [x9, #80]
++	/* Force TTBR1 back onto the bootstrap KVA table. */
++	add		x10, x25, #PGBYTES
++	and		x10, x10, #TTBR_BADDR_MASK
++	msr		ttbr1_el1, x10
++	isb		sy
++	tlbi	vmalle1
++	dsb		ish
++	isb		sy
++	mrs		x11, ttbr1_el1
++	str		x11, [x9, #88]
++	/* The decisive sample: the args first quadword through the KVA. */
++	ldr		x11, [x0]
++	str		x11, [x9, #96]
++	/* KVA root entries at the args index and at the top of the page. */
++	ubfx	x12, x0, #30, #9
++	add		x12, x10, x12, lsl #3
++	ldr		x13, [x12]
++	str		x13, [x9, #104]
++	ldr		x13, [x12, #8]
++	str		x13, [x9, #112]
++	add		x12, x10, #0xFC0
++	ldr		x13, [x12]
++	str		x13, [x9, #120]
++	ldr		x13, [x12, #8]
++	str		x13, [x9, #128]
++	/* Both dumps print here; arm_init() only needs x0. */
++	mov		x19, x0
++	mov		x0, x9
++	adrp	x1, EXT(cepheus_tag_regs)@page
++	add		x1, x1, EXT(cepheus_tag_regs)@pageoff
++	bl		EXT(cepheus_early_boot_dump)
++	mov		x0, x20
++	adrp	x1, EXT(cepheus_tag_pa)@page
++	add		x1, x1, EXT(cepheus_tag_pa)@pageoff
++	bl		EXT(cepheus_early_boot_dump)
++	/* Enter arm_init PC-relatively: no lr, no adrp, no slide. */
++	mov		x0, x19
++	b		EXT(arm_init)
++#endif
+ Ltrampoline:
