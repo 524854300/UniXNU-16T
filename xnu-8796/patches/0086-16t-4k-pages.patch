@@ -1,0 +1,15 @@
+diff --git a/pexpert/pexpert/arm64/CEPHEUS.h b/pexpert/pexpert/arm64/CEPHEUS.h
+index bcdc544..13ab9a5 100644
+--- a/pexpert/pexpert/arm64/CEPHEUS.h
++++ b/pexpert/pexpert/arm64/CEPHEUS.h
+@@ -26,7 +26,9 @@
+ #define __ARM_ENABLE_SWAP__       1
+ #define __ARM_V8_CRYPTO_EXTENSIONS__ 1
+ #define __ARM_PAN_AVAILABLE__     1
+-#define __ARM_16K_PG__            1
++/* Meizu 16T SM8150: 4K pages. Undefining __ARM_16K_PG__
++ * selects ARM_PGSHIFT 12 + 4K ARM_TT_L*_SHIFT in proc_reg.h,
++ * matching hardware ID_AA64MMFR0_EL1 4 KiB granule. */
+ 
+ #define HAS_GIC_V3                1
+ 

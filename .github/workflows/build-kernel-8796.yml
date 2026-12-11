@@ -139,7 +139,8 @@ jobs:
             0010-nabu-early-framebuffer-debug \
             0010z-cepheus-early-framebuffer-from-bootargs \
             0012-nabu-keep-debug-console-after-ttbr0 \
-            0028-nabu-ufs-root-device
+            0028-nabu-ufs-root-device \
+            0086-16t-4k-pages
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
