@@ -1,0 +1,9 @@
+# Force LF for all text files so patches apply cleanly on macOS GitHub Actions.
+# Without this, Windows CRLF can break `patch -p1` in the build workflow.
+* text=auto eol=lf
+*.patch text eol=lf
+*.sh    text eol=lf
+*.py    text eol=lf
+*.yml   text eol=lf
+*.toml  text eol=lf
+*.md    text eol=lf
