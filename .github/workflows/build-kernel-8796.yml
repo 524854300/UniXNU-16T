@@ -1,0 +1,354 @@
+name: build-xnu-8796 (Meizu 16T)
+# UniXNU-16T: Meizu 16T (m928q, SM8150) device repo.
+# Based on didazhiqian/UniXNU-cepheus-sxl47 (2026-12-11).
+# KEY: MACHINE_CONFIG stays CEPHEUS (SM8150-generic GIC/timer config baked in
+# the kernel patches). Device differences live in the ADT + device tree:
+# 16T panel is 1080x2232 (not 2340), no cust partition (use custom).
+# The kernel binary is therefore still named kernel.*.cepheus — expected.
+
+# Parallel line to build-kernel.yml (xnu-10063). This one targets the xnu generation
+# that actually matches an iPadOS 16.6.1 userland: xnu-8796.141.3 (macOS 13.5).
+#
+# Hard constraints, learned from the reference project (mytiantian001/iPadOS-cepheus,
+# see docs/prior-art-mytiantian001-ipados-cepheus.md):
+#   * Xcode 16's iig emits IORPC.kernelContent, which xnu-8796 does not have ->
+#     NOTE (probe build): pinned to macos-15 on purpose -- macos-14 went
+#     unsupported on 2025-11-02. This run exists to capture the exact Xcode 16
+#     failure so the source can be patched, instead of hunting for Xcode 15.
+#   * libfirehose_kernel is built arm64e-only; the CEPHEUS kernel is plain arm64,
+#     so build.sh has to be told to build arm64 as well.
+#   * MACHINE_CONFIG=CEPHEUS selects the MASTER.arm64.cepheus config that patch 0006 adds.
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_config:
+        description: RELEASE / DEVELOPMENT / DEBUG
+        default: DEVELOPMENT
+      keep_going:
+        description: make -k (collect all compile errors in one run)
+        default: "true"
+  push:
+    branches: [main]
+    paths:
+      - "xnu-8796/patches/**"
+      - ".github/workflows/build-kernel-8796.yml"
+
+concurrency:
+  group: xnu8796-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DXB_REPO: https://github.com/blacktop/darwin-xnu-build
+  DXB_SHA: 663906528d1cd5ea8fde7de6f16de73db9511549
+  MACOS_VERSION: "13.5"          # -> xnu-8796.141.3
+  KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
+  MACHINE_CONFIG: CEPHEUS
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 150
+    # The repository default is read-only ("Contents: read"). The release step
+    # needs contents:write to create the k8796-<run_id> release; without this
+    # the token is read-only and the GitHub API answers 403
+    # "Resource not accessible by integration".
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch build script
+        run: |
+          git init -q dxb
+          git -C dxb fetch -q --depth 1 "$DXB_REPO" "$DXB_SHA"
+          git -C dxb checkout -q FETCH_HEAD
+          # patches and their staging scripts go next to blacktop's
+          cp xnu-8796/patches/*.patch xnu-8796/patches/*.sh dxb/patches/
+          # the patch set was staged from a Windows checkout: patch(1) rejects CRLF
+          for f in dxb/patches/*.patch dxb/patches/*.sh; do
+            perl -pi -e 's/\r$//' "$f"
+          done
+          grep -lc $'\r' dxb/patches/*.patch 2>/dev/null | head -3 || echo "no CRLF left"
+          # libfirehose_kernel is arm64e-only; the CEPHEUS kernel is plain arm64
+          sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
+          grep -c 'VALID_ARCHS="x86_64 arm64e arm64"' dxb/build.sh
+          ls dxb/patches | head -5
+          ls dxb/patches | wc -l
+
+      - name: Toolchain (falls back to the oldest installed Xcode)
+        run: |
+          brew install jq gum bash cmake ninja || true
+          printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
+          sudo chmod +x /usr/local/bin/xcodes
+          sw_vers
+          ls -d /Applications/Xcode*.app
+          XC=$(ls -d /Applications/Xcode_15*.app | sort -V | head -1)
+          if [ -z "$XC" ]; then XC=$(ls -d /Applications/Xcode_*.app | sort -V | head -1); fi
+          echo "picked: $XC"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+          xcrun --find iig
+
+      - name: Build
+        working-directory: dxb
+        env:
+          MAKEFLAGS: ${{ inputs.keep_going == 'false' && '' || '-k' }}
+        run: |
+          # Without pipefail the step's status is tee's, not build.sh's, and a
+          # failed compile turns into a green run with no kernel in it.
+          set -o pipefail
+          bash build.sh 2>&1 | tee build.log
+          echo "=== exit: $? ==="
+          grep -c ' error: ' build.log || true
+          # Belt and braces: the release/artifact steps key off this path, so a
+          # build that somehow "succeeds" without producing it must not pass.
+          ls -l fakeroot/System/Library/Kernels/
+          test -n "$(ls fakeroot/System/Library/Kernels/kernel.*.cepheus)"
+
+      - name: Verify critical patches were applied
+        # blacktop's build.sh treats a patch that no longer applies as a warning
+        # ("Skipping patch ...") and keeps building. For the few patches a
+        # bring-up kernel cannot survive without, that converts a loud failure
+        # into a silently wrong image -- usually a blank screen on the phone,
+        # which is exactly the bug this line of work exists to remove.
+        #
+        # 0003   framebuffer serial console (all kernel output)
+        # 0004   CEPHEUS machine config (board constants, panel geometry)
+        # 0006   MASTER.arm64.cepheus config used by MACHINE_CONFIG=CEPHEUS
+        # 0010   early screen markers (proof the kernel entry code ran)
+        # 0010z  early markers follow boot_args->Video instead of a guess
+        #        ('z' suffix, not 'a': patch order is a locale collation, and in
+        #        en_US/zh_CN '0010a-' sorts BEFORE '0010-', which would make this
+        #        patch fail and be skipped silently)
+        # 0012   keeps the early console alive across the TTBR0 -> physmap switch
+        #        (marks 8..20, i.e. visibility through pmap_bootstrap/serial_init)
+        # 0028   raw UFS root device (otherwise no root at all)
+        if: always()
+        run: |
+          LOG=dxb/build.log
+          [ -f "$LOG" ] || { echo "::error::build.log missing, cannot verify patches"; exit 1; }
+          echo "--- patch application log ---"
+          grep -E 'Applying patch:|Skipping patch ' "$LOG" || echo "(no patch lines found)"
+          rc=0
+          for p in \
+            0003-nabu-framebuffer-serial-console \
+            0004-nabu-machine-config \
+            0006-nabu-master-config-open-source-asm-pmap \
+            0010-nabu-early-framebuffer-debug \
+            0010z-cepheus-early-framebuffer-from-bootargs \
+            0012-nabu-keep-debug-console-after-ttbr0 \
+            0028-nabu-ufs-root-device
+          do
+            if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
+              echo "ok       ${p}"
+            else
+              echo "::error::critical patch was NOT applied: ${p}"
+              rc=1
+            fi
+            if grep -q "Skipping patch .*${p}\.patch" "$LOG"; then
+              echo "::error::critical patch was SKIPPED: ${p}"
+              grep "Skipping patch .*${p}\.patch" "$LOG" || true
+              rc=1
+            fi
+          done
+          exit $rc
+
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out
+          cp -R dxb/fakeroot/System/Library/Kernels/. out/ 2>/dev/null || true
+          ls -la out || true
+          # kernel.development.cepheus.link is a directory, so a bare `kernel.*`
+          # glob made shasum fail; only checksum the kernel files themselves.
+          # Write the list with bare file names (run from inside out/) so
+          # `sha256sum -c SHA256SUMS` works both in the extracted zip and next to
+          # the loose release assets.
+          (cd out && shasum -a 256 kernel.*.cepheus > SHA256SUMS) \
+            || rm -f out/SHA256SUMS
+          cat out/SHA256SUMS || true
+
+      - name: Package payload (ADT + 64 MiB cust image)
+        # Until now the 8796 line published a bare kernel. What DarwinBoot
+        # actually consumes is the cust payload, and every piece of it is
+        # already pinned in this repo:
+        #   scripts/make-meizu16t-adt.py       platform DT, fbcon 1080x2232,
+        #                                      rd=ufsroot0, iPhone X identity
+        #   scripts/make-meizu16t-payload.sh   FAT16 volume + unixnu.toml +
+        #                                      RAMDisk placeholder
+        # Values mirror board.toml [payload.adt]; root-matching is deliberately
+        # omitted because this kernel boots the raw UFS window (patch 0028)
+        # instead of an IOMedia volume.
+        #
+        # Identity: patches 0059/0061 target the iPhone X userland (hw.machine
+        # iPhone10,3, hw.model D22AP, 1125x2436 logical panel), so the ADT must
+        # carry the matching root DT instead of the iPad identity used by the
+        # 10063 line.
+        #
+        # 16T fbcon values: panel 1080x2232 (measured, display.json), stride
+        # 4320 bytes/line. fbcon-reg 0x9c000000 is a PLACEHOLDER fallback —
+        # 16T's stock DTB has no cont_splash_region (memory reg is dynamic),
+        # so the real framebuffer PA must be read from boot_args->Video on the
+        # device. Patch 0003 prefers PE_state.video; ADT values only fallback.
+        if: always() && hashFiles('out/kernel.*.cepheus') != ''
+        run: |
+          # make-meizu16t-payload.sh needs mcopy/mdir and mkfs.vfat; brew
+          # sometimes exits 1 after pouring bottles, so judge by the binaries.
+          brew install mtools dosfstools || brew install mtools dosfstools
+          command -v mcopy
+          command -v mkfs.vfat
+          K=$(ls out/kernel.*.cepheus | head -1)
+          echo "kernel: $K"
+          python3 scripts/make-meizu16t-adt.py \
+            --output out/kernel.macho.adt \
+            --dram-size 0x180000000 \
+            --owned-memory-size 0x20000000 \
+            --cpu-regs 0,0x100,0x200,0x300,0x400,0x500,0x600,0x700 \
+            --fbcon-reg 0x9c000000 \
+            --fbcon-size 0x2400000 \
+            --fbcon-width 1080 \
+            --fbcon-height 2232 \
+            --fbcon-stride 4320 \
+            --iphone-identity
+          python3 - <<'PY'
+          import struct
+          b = open('out/kernel.macho.adt', 'rb').read()
+          nprop, nchild = struct.unpack_from('<II', b, 0)
+          props = {}
+          off = 8
+          for _ in range(nprop):
+              key, length = struct.unpack_from('<32sI', b, off)
+              off += 36
+              props[key.rstrip(b'\0').decode()] = b[off:off + length].split(b'\0')[0].decode()
+              off += length + (-length % 4)
+          print('ADT root:', props.get('model'), '/', props.get('compatible'))
+          assert props.get('model') == 'iPhone10,3', props.get('model')
+          assert props.get('compatible') == 'D22AP', props.get('compatible')
+          PY
+          bash scripts/make-meizu16t-payload.sh \
+            "$K" out/kernel.macho.adt out/cust-payload.img
+          (cd out && shasum -a 256 cust-payload.img kernel.macho.adt >> SHA256SUMS)
+          cat out/SHA256SUMS
+          ls -lh out
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xnu-8796-kernel
+          path: |
+            out/
+            dxb/build.log
+          if-no-files-found: warn
+
+      - name: Package build product (same layout as the Actions artifact)
+        # The public release should carry the build product itself, not only the
+        # pieces the artifact happens to be made of. Mirror the Upload step's
+        # path list (least common ancestor = workspace root), so extracting
+        # xnu-8796-kernel.zip yields out/... and dxb/build.log exactly like the
+        # Actions artifact named xnu-8796-kernel.
+        if: always() && hashFiles('out/kernel.*.cepheus') != ''
+        run: |
+          rm -f xnu-8796-kernel.zip
+          zip -qr xnu-8796-kernel.zip out dxb/build.log
+          unzip -l xnu-8796-kernel.zip | tail -3
+          ls -lh xnu-8796-kernel.zip
+
+      - name: Publish build log when the build produced no kernel
+        # A failed run used to leave nothing behind: the release step below is
+        # gated on the kernel existing, so the only copy of build.log (and of
+        # the compiler error in it) was the signed job-log blob, which expires
+        # within minutes and cannot be re-fetched. Publish the log on its own
+        # tag so `curl` can always reach it without credentials.
+        #
+        # This is a convenience only: the step that really has to work is the
+        # ci-log branch push below, which does not depend on the release API.
+        continue-on-error: true
+        if: always() && hashFiles('out/kernel.*.cepheus') == ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: klog-${{ github.run_id }}
+          name: xnu-8796 build log ${{ github.sha }} (no kernel produced)
+          body: |
+            This run produced no `kernel.*.cepheus`. `build.log` is the full
+            output of `dxb/build.sh`, including patch application lines and
+            compiler diagnostics.
+
+                curl -L -o build.log https://github.com/${{ github.repository }}/releases/download/klog-${{ github.run_id }}/build.log
+          files: |
+            dxb/build.log
+          fail_on_unmatched_files: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Ship build.log to the ci-log branch
+        # The one channel that has to survive a failure: a plain git push of a
+        # gzipped build.log onto a throwaway branch. Releases, artifacts and
+        # job-log blobs all need the API, a token or a signature; this needs
+        # only contents:write, which the job already has.
+        #
+        #   curl -L -o build.log.gz \
+        #     https://raw.githubusercontent.com/<owner>/<repo>/ci-log/ci-log/<run_id>.log.gz
+        #
+        # The branch is replaced on every run, so it never grows.
+        continue-on-error: true
+        if: always() && hashFiles('dxb/build.log') != ''
+        run: |
+          set -e
+          mkdir -p ci-log
+          LOG="ci-log/${GITHUB_RUN_ID}.log.gz"
+          gzip -9 -c dxb/build.log > "$LOG"
+          ls -l "$LOG"
+          git config user.name  "ci-log"
+          git config user.email "ci-log@users.noreply.github.com"
+          # Build the commit out of a throwaway index so the working branch,
+          # its index and its worktree are all left exactly as they were.
+          export GIT_INDEX_FILE="$PWD/.git/ci-log.index"
+          git add -f "$LOG"
+          TREE=$(git write-tree)
+          COMMIT=$(git commit-tree "$TREE" -m "build.log for run ${GITHUB_RUN_ID} (${GITHUB_SHA})")
+          unset GIT_INDEX_FILE
+          git push -q -f origin "$COMMIT:refs/heads/ci-log"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish kernel to release (public direct download)
+        # Only publish when the kernel actually exists: `always()` alone would
+        # try to create a release for a failed build, and agh-release then
+        # errors on the missing file.
+        if: always() && hashFiles('out/kernel.*.cepheus') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: k8796-${{ github.run_id }}
+          name: xnu-8796 ${{ github.sha }}
+          body: |
+            Automated xnu-8796 build (${{ github.sha }})
+            Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            `xnu-8796-kernel.zip` is the build product, with the same layout as
+            the Actions artifact of that name (`out/` + `dxb/build.log`):
+
+                unzip xnu-8796-kernel.zip
+                cd out && shasum -a 256 -c SHA256SUMS
+
+            `cust-payload.img` is the 64 MiB FAT16 payload built by
+            `scripts/make-meizu16t-payload.sh` (kernel + `kernel.macho.adt`
+            + empty ramdisk + `unixnu.toml` boot args, root on `ufsroot0`).
+
+            Meizu 16T has NO cust partition. Flash to `custom`, or embed this
+            volume in a boot.img and `fastboot boot` (no flash):
+
+                fastboot flash custom cust-payload.img
+
+            Booting it still needs the UEFI/DarwinBoot boot shim. The kernel,
+            ADT and cust image are also attached loose for direct download.
+          files: |
+            xnu-8796-kernel.zip
+            out/kernel.*.cepheus
+            out/kernel.macho.adt
+            out/cust-payload.img
+            out/SHA256SUMS
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
