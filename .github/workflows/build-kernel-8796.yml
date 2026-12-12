@@ -138,6 +138,8 @@ jobs:
         #             kprintf (console-lock deadlock suspect)
         # 0094   16T: disable DEVELOPMENT spinlock verify (Invalid spinlock
         #             @locks_arm.c:740 panic right after FINE post cpu_init)
+        # 0095   16T: probes in processor_bootstrap()/processor_init() to pinpoint
+        #             silent hang after FINE post cpu_init (pset_lock suspect)
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -162,7 +164,8 @@ jobs:
             0091-16t-cpu-init-fine \
             0092-16t-do-cacheid-probes \
             0093-16t-do-cacheid-kprintf-bypass \
-            0094-16t-disable-lck-spin-verify
+            0094-16t-disable-lck-spin-verify \
+            0095-16t-processor-bootstrap-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

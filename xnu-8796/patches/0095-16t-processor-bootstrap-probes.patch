@@ -1,0 +1,72 @@
+diff --git a/osfmk/kern/processor.c b/osfmk/kern/processor.c
+index 0000000..1111111 100644
+--- a/osfmk/kern/processor.c
++++ b/osfmk/kern/processor.c
+@@ -73,6 +73,7 @@
+ #include <kern/machine.h>
+ #include <kern/misc_protos.h>
+ #include <kern/processor.h>
++#include <arm64/cepheus_early.h>
+ #include <kern/sched.h>
+ #include <kern/task.h>
+ #include <kern/thread.h>
+@@ -189,6 +190,7 @@
+ void
+ processor_bootstrap(void)
+ {
++	cepheus_early_mark(3, "pb enter");
+ 	/* Initialize PSET node and PSET associated with boot cluster */
+ 	pset_node0.psets = &pset0;
+ 	pset_node0.pset_cluster_type = PSET_SMP;
+@@ -224,13 +226,16 @@
+ #endif
+ 
+ 	pset_init(&pset0, &pset_node0);
++	cepheus_early_mark(4, "pb pset ok");
+ 	queue_init(&tasks);
+ 	queue_init(&terminated_tasks);
+ 	queue_init(&threads);
+ 	queue_init(&terminated_threads);
+ 	queue_init(&corpse_tasks);
++	cepheus_early_mark(9, "pb queues ok");
+ 
+ 	processor_init(master_processor, master_cpu, &pset0);
++	cepheus_early_mark(18, "pb done");
+ }
+ 
+ /*
+@@ -244,6 +249,7 @@
+ 	int                    cpu_id,
+ 	processor_set_t        pset)
+ {
++	cepheus_early_mark(10, "pi enter");
+ 	spl_t           s;
+ 
+ 	assert(cpu_id < MAX_SCHED_CPUS);
+@@ -284,7 +290,9 @@
+ 	}
+ 	recount_processor_init(processor);
+ 	simple_lock_init(&processor->start_state_lock, 0);
+-
++	cepheus_early_mark(11, "pi simplelock ok");
++
++	cepheus_early_mark(14, "pi before pset_lock");
+ 	s = splsched();
+ 	pset_lock(pset);
+ 	bit_set(pset->cpu_bitmask, cpu_id);
+@@ -299,6 +307,7 @@
+ 	}
+ 	pset_unlock(pset);
+ 	splx(s);
++	cepheus_early_mark(15, "pi pset_lock ok");
+ 
+ 	simple_lock(&processor_list_lock, LCK_GRP_NULL);
+ 	if (processor_list == NULL) {
+@@ -310,6 +319,7 @@
+ 	processor_count++;
+ 	simple_unlock(&processor_list_lock);
+ 	processor_array[cpu_id] = processor;
++	cepheus_early_mark(16, "pi listlock ok");
+ }
+ 
+ bool system_is_SMT = false;
