@@ -134,6 +134,8 @@ jobs:
         #             EARLY14 entered and EARLY17 to isolate assert/timerq/cpuid/cacheid
         # 0092   16T: probes inside do_cacheid() (stage 6/7/8/12/13/17/20) to
         #             pinpoint hang after EARLY19 cpuid done
+        # 0093   16T: fine probes in do_cacheid() EARLY12->13 + bypass two early
+        #             kprintf (console-lock deadlock suspect)
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -156,7 +158,8 @@ jobs:
             0089-16t-fine-probes \
             0090-16t-cpu-init-probes \
             0091-16t-cpu-init-fine \
-            0092-16t-do-cacheid-probes
+            0092-16t-do-cacheid-probes \
+            0093-16t-do-cacheid-kprintf-bypass
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

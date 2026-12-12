@@ -1,0 +1,46 @@
+diff --git a/osfmk/arm/cpuid.c b/osfmk/arm/cpuid.c
+index 1d0330c..328b2ac 100644
+--- a/osfmk/arm/cpuid.c
++++ b/osfmk/arm/cpuid.c
+@@ -353,6 +353,7 @@ do_cacheid(void)
+ 	cpuid_cache_info_p->c_dsize = (arm_cache_ccsidr_info.bits.NumSets + 1) * cpuid_cache_info_p->c_linesz * cpuid_cache_info_p->c_assoc;
+ 
+ 
++	cepheus_early_mark(18, "cd L2branch enter");
+ 	if ((arm_cache_clidr_info.bits.Ctype3 == 0x4) ||
+ 	    (arm_cache_clidr_info.bits.Ctype2 == 0x4) || (arm_cache_clidr_info.bits.Ctype2 == 0x2)) {
+ 		if (arm_cache_clidr_info.bits.Ctype3 == 0x4) {
+@@ -364,6 +365,7 @@ do_cacheid(void)
+ 			machine_write_csselr(CSSELR_L2, CSSELR_DATA_UNIFIED);
+ 		}
+ 		arm_cache_ccsidr_info.value = machine_read_ccsidr();
++		cepheus_early_mark(13, "cd L2-ccsidr ok");
+ 
+ 		cpuid_cache_info_p->c_linesz = 4 * (1 << (arm_cache_ccsidr_info.bits.LineSize + 2));
+ 		cpuid_cache_info_p->c_assoc = (arm_cache_ccsidr_info.bits.Assoc + 1);
+@@ -386,7 +388,8 @@ do_cacheid(void)
+ 		 * cache geometries (3MB)?
+ 		 */
+ 		vm_cache_geometry_colors = ((arm_cache_ccsidr_info.bits.NumSets + 1) * cpuid_cache_info_p->c_linesz) / PAGE_SIZE;
+-		kprintf(" vm_cache_geometry_colors: %d\n", vm_cache_geometry_colors);
++		cepheus_early_mark(5, "cd colors ok");
++		cepheus_early_mark(14, "cd kprintf1 bypassed");
+ 	} else {
+ 		cpuid_cache_info_p->c_l2size = 0;
+ 
+@@ -414,6 +417,7 @@ do_cacheid(void)
+ 	}
+ 
+ 	cepheus_early_mark(17, "cd cvalid ok");
++#if 0  /* 0093: early kprintf may deadlock before console init */
+ 	kprintf("%s() - %u bytes %s cache (I:%u D:%u (%s)), %u-way assoc, %u bytes/line\n",
+ 	    __FUNCTION__,
+ 	    cpuid_cache_info_p->c_dsize + cpuid_cache_info_p->c_isize,
+@@ -424,6 +428,7 @@ do_cacheid(void)
+ 	    (cpuid_cache_info_p->c_unified) ? "unified" : "separate",
+ 	    cpuid_cache_info_p->c_assoc,
+ 	    cpuid_cache_info_p->c_linesz);
++#endif  /* 0093 */
+ 	cepheus_early_mark(20, "cd done");
+ }
+ 
