@@ -132,6 +132,8 @@ jobs:
         #             the exact hang point after EARLY11 pre-cpu_init
         # 0091   16T: finer probes inside cpu_init() (stage 15/16/19/8) between
         #             EARLY14 entered and EARLY17 to isolate assert/timerq/cpuid/cacheid
+        # 0092   16T: probes inside do_cacheid() (stage 6/7/8/12/13/17/20) to
+        #             pinpoint hang after EARLY19 cpuid done
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -153,7 +155,8 @@ jobs:
             0088-16t-disable-lck-ticket-verify \
             0089-16t-fine-probes \
             0090-16t-cpu-init-probes \
-            0091-16t-cpu-init-fine
+            0091-16t-cpu-init-fine \
+            0092-16t-do-cacheid-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

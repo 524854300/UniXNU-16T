@@ -1,0 +1,68 @@
+diff --git a/osfmk/arm/cpuid.c b/osfmk/arm/cpuid.c
+index a2fcff1..1d0330c 100644
+--- a/osfmk/arm/cpuid.c
++++ b/osfmk/arm/cpuid.c
+@@ -38,6 +38,7 @@
+ #include <vm/vm_page.h>
+ 
+ #include <libkern/section_keywords.h>
++#include <arm64/cepheus_early.h>
+ 
+ /* Temporary types to aid decoding,
+  * Everything in Little Endian */
+@@ -288,6 +289,7 @@ arm_mvfp_info(void)
+ void
+ do_cacheid(void)
+ {
++	cepheus_early_mark(6, "cd enter");
+ 	arm_cache_clidr_info_t arm_cache_clidr_info;
+ 	arm_cache_ccsidr_info_t arm_cache_ccsidr_info;
+ 
+@@ -296,6 +298,7 @@ do_cacheid(void)
+ 	 * Skip this if some other core of the same type has already parsed them.
+ 	 */
+ 	cluster_type_t cluster_type = ml_get_topology_info()->cpus[ml_get_cpu_number_local()].cluster_type;
++	cepheus_early_mark(7, "cd topo ok");
+ 	uint8_t prev_cpuid_cache_info_bitmap = os_atomic_or_orig(&cpuid_cache_info_bitmap,
+ 	    (uint8_t)(1 << cluster_type), acq_rel);
+ 	if (prev_cpuid_cache_info_bitmap & (1 << cluster_type)) {
+@@ -305,6 +308,7 @@ do_cacheid(void)
+ 	cache_info_t *cpuid_cache_info_p = &cpuid_cache_info[cluster_type];
+ 
+ 	arm_cache_clidr_info.value = machine_read_clidr();
++	cepheus_early_mark(8, "cd clidr ok");
+ 
+ 	/*
+ 	 * For compatibility purposes with existing callers, let's cache the boot CPU
+@@ -318,6 +322,7 @@ do_cacheid(void)
+ 
+ 	machine_write_csselr(CSSELR_L1, CSSELR_DATA_UNIFIED);
+ 	arm_cache_ccsidr_info.value = machine_read_ccsidr();
++	cepheus_early_mark(12, "cd ccsidr-L1 ok");
+ 
+ 	cpuid_cache_info_p->c_unified = (arm_cache_clidr_info.bits.Ctype1 == 0x4) ? 1 : 0;
+ 
+@@ -389,6 +394,7 @@ do_cacheid(void)
+ 		cpuid_cache_info_p->c_bulksize_op = cpuid_cache_info_p->c_dsize;
+ 	}
+ 
++	cepheus_early_mark(13, "cd L2sel ok");
+ 	if (cpuid_cache_info_p->c_unified == 0) {
+ 		machine_write_csselr(CSSELR_L1, CSSELR_INSTR);
+ 		arm_cache_ccsidr_info.value = machine_read_ccsidr();
+@@ -407,6 +413,7 @@ do_cacheid(void)
+ 		lck_rw_unlock_exclusive(&cpuid_cache_info_lck_rw);
+ 	}
+ 
++	cepheus_early_mark(17, "cd cvalid ok");
+ 	kprintf("%s() - %u bytes %s cache (I:%u D:%u (%s)), %u-way assoc, %u bytes/line\n",
+ 	    __FUNCTION__,
+ 	    cpuid_cache_info_p->c_dsize + cpuid_cache_info_p->c_isize,
+@@ -417,6 +424,7 @@ do_cacheid(void)
+ 	    (cpuid_cache_info_p->c_unified) ? "unified" : "separate",
+ 	    cpuid_cache_info_p->c_assoc,
+ 	    cpuid_cache_info_p->c_linesz);
++	cepheus_early_mark(20, "cd done");
+ }
+ 
+ cache_info_t   *
