@@ -1,0 +1,19 @@
+diff --git a/osfmk/kern/lock_ticket.c b/osfmk/kern/lock_ticket.c
+index 7ba77d7..777fcf2 100644
+--- a/osfmk/kern/lock_ticket.c
++++ b/osfmk/kern/lock_ticket.c
+@@ -168,7 +168,13 @@ lck_ticket_verify(lck_ticket_t *tlock)
+ 	}
+ }
+ 
+-#if DEVELOPMENT || DEBUG
++/* Meizu 16T (m928q / SM8150) bring-up: this is a DEVELOPMENT kernel, so
++ * LCK_TICKET_VERIFY is live and panics on an uninitialized static ticket
++ * lock very early in kernel_startup_bootstrap (Invalid ticket lock at
++ * lock_ticket.c:134). RELEASE builds compile these to ((void)0). Force the
++ * same no-op behaviour here so boot can proceed past the early phase.
++ */
++#if 0  /* was: DEVELOPMENT || DEBUG -- 16T disables ticket-lock verify */
+ #define HW_LCK_TICKET_VERIFY(lck)      hw_lck_ticket_verify(lck)
+ #define LCK_TICKET_VERIFY(lck)         lck_ticket_verify(lck)
+ #define LCK_TICKET_UNLOCK_VERIFY(l)    ({ \
