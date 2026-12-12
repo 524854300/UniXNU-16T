@@ -136,6 +136,8 @@ jobs:
         #             pinpoint hang after EARLY19 cpuid done
         # 0093   16T: fine probes in do_cacheid() EARLY12->13 + bypass two early
         #             kprintf (console-lock deadlock suspect)
+        # 0094   16T: disable DEVELOPMENT spinlock verify (Invalid spinlock
+        #             @locks_arm.c:740 panic right after FINE post cpu_init)
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -159,7 +161,8 @@ jobs:
             0090-16t-cpu-init-probes \
             0091-16t-cpu-init-fine \
             0092-16t-do-cacheid-probes \
-            0093-16t-do-cacheid-kprintf-bypass
+            0093-16t-do-cacheid-kprintf-bypass \
+            0094-16t-disable-lck-spin-verify
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

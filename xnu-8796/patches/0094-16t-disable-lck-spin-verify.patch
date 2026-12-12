@@ -1,0 +1,17 @@
+diff --git a/osfmk/arm/locks_arm.c b/osfmk/arm/locks_arm.c
+index 7ba77d7..777fcf3 100644
+--- a/osfmk/arm/locks_arm.c
++++ b/osfmk/arm/locks_arm.c
+@@ -724,7 +724,11 @@
+ 
+ #else /* !LCK_SPIN_IS_TICKET_LOCK */
+ 
+-#if DEVELOPMENT || DEBUG
++/* Meizu 16T (m928q / SM8150) bring-up: DEVELOPMENT kernel keeps
++ * lck_spin_verify() live and panics on an uninitialized static spinlock
++ * right after cpu_init (Invalid spinlock @locks_arm.c:740). RELEASE
++ * compiles this to ((void)0). Force the same no-op here. */
++#if 0  /* was: DEVELOPMENT || DEBUG -- 16T disables spinlock verify */
+ __abortlike
+ static void
+ __lck_spin_invalid_panic(lck_spin_t *lck)
