@@ -1,0 +1,44 @@
+diff --git a/osfmk/arm64/cpu.c b/osfmk/arm64/cpu.c
+index 94e9130..d0d3f16 100644
+--- a/osfmk/arm64/cpu.c
++++ b/osfmk/arm64/cpu.c
+@@ -32,6 +32,7 @@
+  */
+ 
+ #include <pexpert/arm64/board_config.h>
++#include <arm64/cepheus_early.h>
+ #include <kern/kalloc.h>
+ #include <kern/machine.h>
+ #include <kern/cpu_number.h>
+@@ -679,6 +680,7 @@ cpu_init(void)
+ 	cpu_data_t     *cdp = getCpuDatap();
+ 	arm_cpu_info_t *cpu_info_p;
+ 
++	cepheus_early_mark(14, "cpu_init entered");
+ 	assert(exception_stack_pointer() != 0);
+ 
+ 	if (cdp->cpu_type != CPU_TYPE_ARM64) {
+@@ -702,6 +704,7 @@ cpu_init(void)
+ 
+ 		/* ARM_SMP: Assuming identical cpu */
+ 		do_debugid();
++		cepheus_early_mark(17, "cpu_init cpuid done");
+ 
+ 		cpu_info_p = cpuid_info();
+ 
+@@ -721,6 +724,7 @@ cpu_init(void)
+ 		}
+ 
+ 		cdp->cpu_threadtype = CPU_THREADTYPE_NONE;
++		cepheus_early_mark(18, "cpu_init subtype set");
+ 	}
+ 	cdp->cpu_stat.irq_ex_cnt_wake = 0;
+ 	cdp->cpu_stat.ipi_cnt_wake = 0;
+@@ -728,6 +732,7 @@ cpu_init(void)
+ 	cdp->cpu_stat.pmi_cnt_wake = 0;
+ #endif /* MONOTONIC */
+ 	cdp->cpu_running = TRUE;
++	cepheus_early_mark(20, "cpu_init tail cpu_running");
+ 	cdp->cpu_sleep_token_last = cdp->cpu_sleep_token;
+ 	cdp->cpu_sleep_token = 0x0UL;
+ #if KPC

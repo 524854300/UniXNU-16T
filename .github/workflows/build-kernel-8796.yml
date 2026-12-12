@@ -128,6 +128,8 @@ jobs:
         # 0088   16T: disable DEVELOPMENT ticket-lock verify (boots past early panic)
         # 0089   16T: fine probes between EARLY5 and EARLY6 (pinpoint hang in
         #             timer_call_init / cpu_init / processor_bootstrap)
+        # 0090   16T: probes inside cpu_init() (stage 14/17/18/20) to pinpoint
+        #             the exact hang point after EARLY11 pre-cpu_init
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -147,7 +149,8 @@ jobs:
             0012-nabu-keep-debug-console-after-ttbr0 \
             0028-nabu-ufs-root-device \
             0088-16t-disable-lck-ticket-verify \
-            0089-16t-fine-probes
+            0089-16t-fine-probes \
+            0090-16t-cpu-init-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
