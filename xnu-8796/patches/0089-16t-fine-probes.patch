@@ -1,0 +1,22 @@
+diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
+index 2009750..c0738d3 100644
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -532,12 +532,17 @@ extern volatile unsigned long cepheus_boot_regs[24];
+ 	/*
+ 	 * Initialize the timer callout world
+ 	 */
++	cepheus_early_mark(9, "FINE pre timer_call_init");
+ 	timer_call_init();
++	cepheus_early_mark(10, "FINE post timer_call_init");
+ 
++	cepheus_early_mark(11, "FINE pre cpu_init");
+ 	cpu_init();
+ 
+ 	cepheus_early_mark(6, "cpu_init done");
++	cepheus_early_mark(12, "FINE post cpu_init");
+ 	processor_bootstrap();
++	cepheus_early_mark(13, "FINE post processor_bootstrap");
+ 
+ 	if (PE_parse_boot_argn("maxmem", &maxmem, sizeof(maxmem))) {
+ 		xmaxmem = (uint64_t) maxmem * (1024 * 1024);

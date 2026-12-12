@@ -126,6 +126,8 @@ jobs:
         #        (marks 8..20, i.e. visibility through pmap_bootstrap/serial_init)
         # 0028   raw UFS root device (otherwise no root at all)
         # 0088   16T: disable DEVELOPMENT ticket-lock verify (boots past early panic)
+        # 0089   16T: fine probes between EARLY5 and EARLY6 (pinpoint hang in
+        #             timer_call_init / cpu_init / processor_bootstrap)
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -144,7 +146,8 @@ jobs:
             0010z-cepheus-early-framebuffer-from-bootargs \
             0012-nabu-keep-debug-console-after-ttbr0 \
             0028-nabu-ufs-root-device \
-            0088-16t-disable-lck-ticket-verify
+            0088-16t-disable-lck-ticket-verify \
+            0089-16t-fine-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
