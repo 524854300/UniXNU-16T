@@ -144,6 +144,8 @@ jobs:
         #             pi simplelock ok (idle/timerq/recount suspects)
         # 0097   16T: bypass sched_update_pset_load_average() in
         #             processor_state_update_idle() (pset0 not init / no pset lock)
+        # 0098   16T: probes inside arm_vm_init() (mem params/pagetables/segs/
+        #             TTBR switch) to pinpoint hang after FINE post bootstrap
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -171,7 +173,8 @@ jobs:
             0094-16t-disable-lck-spin-verify \
             0095-16t-processor-bootstrap-probes \
             0096-16t-processor-init-fine \
-            0097-16t-bypass-idle-loadaverage
+            0097-16t-bypass-idle-loadaverage \
+            0098-16t-arm-vm-init-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

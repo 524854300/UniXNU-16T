@@ -1,0 +1,35 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1831,2 +1831,3 @@
+ 	gVirtBase = args->virtBase;
++	cepheus_early_mark(0, "vm a: enter");
+ 	gPhysBase = args->physBase;
+@@ -1870,2 +1871,3 @@
+ 	assert(physmap_slide < ARM64_PHYSMAP_SLIDE_RANGE);
++	cepheus_early_mark(1, "vm b: memparams ok");
+ 
+@@ -1948,2 +1950,3 @@
+ 	invalid_ttep = kvtophys((vm_offset_t)invalid_tte);
++	cepheus_early_mark(2, "vm c: bootpt ok");
+ 	bzero(invalid_tte, ARM_PGBYTES);
+@@ -1955,2 +1958,3 @@
+ 	cpu_ttep = kvtophys((vm_offset_t)cpu_tte);
++	cepheus_early_mark(3, "vm d: cpu_l1 ok");
+ 	bzero(cpu_tte, ARM_PGBYTES);
+@@ -2068,2 +2072,3 @@
+ 		assert(segSizePLKDATACONST && segSizePLKTEXTEXEC);
++	cepheus_early_mark(4, "vm e: segs ok");
+ 	}
+@@ -2107,2 +2112,3 @@
+ 	ptpage_vaddr = alloc_ptpage(TRUE);
++	cepheus_early_mark(5, "vm f: l2fill");
+ 	*cpu_l2_tte = (kvtophys(ptpage_vaddr) & ARM_TTE_TABLE_MASK) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | ARM_TTE_TABLE_PXN | ARM_TTE_TABLE_XN;
+@@ -2146,4 +2152,6 @@
+ 	ml_enable_monitor();
++	cepheus_early_mark(8, "vm g: monitor ok");
+ 
+ 	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
++	cepheus_early_mark(9, "vm h: ttb switched");
+ 
