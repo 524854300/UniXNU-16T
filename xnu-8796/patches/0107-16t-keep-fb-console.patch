@@ -1,0 +1,28 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2223,13 +2223,20 @@
+ 	if (early_fb_va != 0) {
+ 		cepheus_early_relocate(early_fb_va);
+ 	} else {
+-		cepheus_early_mark(8, "fb outside physmap; console off");
+-		cepheus_early_disable();
++		/* 16T 0107: fb PA (0x9c000000) is below gPhysBase, so it is not in
++		 * physmap and cannot be relocated. Keep using the bootstrap VA=PA
++		 * fb mapping: do NOT disable the console, and do NOT switch TTBR0
++		 * to the empty table below (which would unmap it). */
++		cepheus_early_mark(8, "vm 107: fb outside physmap, KEEP console");
+ 	}
+ #else
+ 	cepheus_early_disable();
+ #endif
+-	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
++	/* 16T 0107: TTBR1 already switched to cpu_ttep via
++	 * set_mmu_ttb_alternate(); skip TTBR0 -> invalid_ttep so the bootstrap
++	 * 1:1 fb mapping stays live. Diagnostic build to expose the next stall. */
++	cepheus_early_mark(8, "vm 107: keep bootstrap TTBR0");
++	/* set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK); */
+ 
+ 	flush_mmu_tlb();
+ 	kva_active = TRUE;

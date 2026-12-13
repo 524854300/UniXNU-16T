@@ -164,6 +164,10 @@ jobs:
         # 0106   16T: guard granular_helper() TTE table test with PA range
         #             [gPhysBase, real_avail_end); all-ones TTE falls through
         #             to reincarnate instead of phystokv(-0x1000) panic
+        # 0107   16T: keep early fb console alive across TTBR0 switch (0106
+        #             reached vm p ttb alt ok then went silent). fb PA is below
+        #             gPhysBase so 0012 disabled console; skip the switch to
+        #             invalid_ttep to keep the bootstrap 1:1 fb mapping live.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -200,7 +204,8 @@ jobs:
             0103-16t-bypass-trustcache-phystokv \
             0104-16t-arm-vm-granular-probes \
             0105-16t-segment-probes \
-            0106-16t-granular-tte-bypass
+            0106-16t-granular-tte-bypass \
+            0107-16t-keep-fb-console
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
