@@ -161,6 +161,9 @@ jobs:
         #             after TrustCache bypass (vm w -> vm l window)
         # 0105   16T: split x5->x6 window to isolate which segment mapping
         #             (TEXT/DATACONST/TEXTEXEC) triggers phystokv(-0x1000)
+        # 0106   16T: guard granular_helper() TTE table test with PA range
+        #             [gPhysBase, real_avail_end); all-ones TTE falls through
+        #             to reincarnate instead of phystokv(-0x1000) panic
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -196,7 +199,8 @@ jobs:
             0102-16t-arm-vm-prot-phystokv-probes \
             0103-16t-bypass-trustcache-phystokv \
             0104-16t-arm-vm-granular-probes \
-            0105-16t-segment-probes
+            0105-16t-segment-probes \
+            0106-16t-granular-tte-bypass
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

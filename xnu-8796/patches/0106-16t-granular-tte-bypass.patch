@@ -1,0 +1,34 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -985,6 +985,7 @@
+     tt_entry_t **deferred_ttep_pair, tt_entry_t *deferred_tte_pair)
+ {
+ 	if (va & ARM_TT_L2_OFFMASK) { /* ragged edge hanging over a ARM_TT_L2_SIZE  boundary */
++		cepheus_early_mark(7, "vm z1: helper ragged");
+ 		tt_entry_t *tte2;
+ 		tt_entry_t tmplate;
+ 		pmap_paddr_t pa;
+@@ -1003,11 +1004,19 @@
+ 
+ 		assert(_end >= va);
+ 		tmplate = *tte2;
+-
+-		if (ARM_TTE_TYPE_TABLE == (tmplate & ARM_TTE_TYPE_MASK)) {
++		if (tmplate == (tt_entry_t)~0ULL) {
++			cepheus_early_mark(7, "vm z2: tte ALLONES");
++		}
++		/* 16T: only treat the TTE as a page table when its PA is physical;
++		 * an all-ones TTE has TABLE-type low bits but is NOT a valid table. */
++		if ((ARM_TTE_TYPE_TABLE == (tmplate & ARM_TTE_TYPE_MASK)) &&
++		    ((tmplate & ARM_TTE_TABLE_MASK) >= gPhysBase) &&
++		    ((tmplate & ARM_TTE_TABLE_MASK) < real_avail_end)) {
+ 			/* pick up the existing page table. */
++			cepheus_early_mark(7, "vm z3: table PA ok");
+ 			ppte = (pt_entry_t *)phystokv((tmplate & ARM_TTE_TABLE_MASK));
+ 		} else {
++			cepheus_early_mark(7, "vm z4: reincarnate");
+ 			// TTE must be reincarnated with page level mappings.
+ 
+ 			// ... but we don't want to break up blocks on live
