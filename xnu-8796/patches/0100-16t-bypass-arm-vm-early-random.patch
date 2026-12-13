@@ -1,0 +1,10 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1872,3 +1872,4 @@
+ 	// Slide the physical aperture to a random page-aligned location within the slide range
+-	uint64_t physmap_slide = early_random() & ARM64_PHYSMAP_SLIDE_MASK & ~((uint64_t)PAGE_MASK);
++	cepheus_early_mark(14, "vm a4p: pre-random-bypass");
++	uint64_t physmap_slide = 0;  /* 0100: bypass early_random() (hangs pre-corecrypto) */
+ 	cepheus_early_mark(12, "vm a4: early_random ok");
