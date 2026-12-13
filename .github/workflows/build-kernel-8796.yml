@@ -177,14 +177,15 @@ jobs:
         #             around set_mmu_ttb/flush_mmu_tlb/kva_active/phystokv pin the
         #             exact faulting line before stage10 (stage10/12/14 display:
         #             0012 raised mark limit to >20 with 2-digit printing).
-        # 0109v3 16T: 0109 showed w1/w2 but not w3 (post flush) with TTBR0
+        # 0109v4 16T: 0109 showed w1/w2 but not w3 (post flush) with TTBR0
         #             switched (fb dropped); 0107 reboots even with fb intact.
-        #             0109 patch now supersedes 0109v2 + the failed standalone
-        #             0110 patch: it keeps bootstrap TTBR0 (fb visible) and adds
-        #             dense marks w1..w6 after flush in ONE hunk whose context is
-        #             only the CI-proven stable original lines (the 0110 patch
-        #             failed CI apply because its context sat on 0109-inserted
-        #             lines that differ from the local snapshot).
+        #             0109 patch supersedes 0109v2 + the failed standalone 0110:
+        #             keep bootstrap TTBR0 (fb visible) + marks w1..w4 after
+        #             flush. Hunk OLD side is a strict SUBSET of 0109v2's
+        #             CI-proven 9 lines (2241..2249, stops at cpu_tte), n=2
+        #             context. Standalone 0110 failed CI apply (context on
+        #             0109-inserted lines); 0109v3 failed too (context extended
+        #             onto the untrusted "invalid_tte = phystokv" line).
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
