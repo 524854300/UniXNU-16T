@@ -168,6 +168,10 @@ jobs:
         #             reached vm p ttb alt ok then went silent). fb PA is below
         #             gPhysBase so 0012 disabled console; skip the switch to
         #             invalid_ttep to keep the bootstrap 1:1 fb mapping live.
+        # 0108   16T: 0107 kept console visible but skipping set_mmu_ttb caused
+        #             a reboot loop (pmap_bootstrap expects empty TTBR0). Restore
+        #             the switch and copy bootstrap V=P L1[0] into invalid_ttep
+        #             so fb VA=PA stays mapped while TTBR0 switch assumptions hold.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -205,7 +209,8 @@ jobs:
             0104-16t-arm-vm-granular-probes \
             0105-16t-segment-probes \
             0106-16t-granular-tte-bypass \
-            0107-16t-keep-fb-console
+            0107-16t-keep-fb-console \
+            0108-16t-restore-ttbr0-with-fb-l1
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

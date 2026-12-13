@@ -1,0 +1,26 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2232,11 +2232,16 @@
+ #else
+ 	cepheus_early_disable();
+ #endif
+-	/* 16T 0107: TTBR1 already switched to cpu_ttep via
+-	 * set_mmu_ttb_alternate(); skip TTBR0 -> invalid_ttep so the bootstrap
+-	 * 1:1 fb mapping stays live. Diagnostic build to expose the next stall. */
+-	cepheus_early_mark(8, "vm 107: keep bootstrap TTBR0");
+-	/* set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK); */
++	/* 16T 0108: 0107 proved that keeping bootstrap TTBR0 causes a reboot
++	 * loop (pmap_bootstrap expects TTBR0 to be the invalid/empty table).
++	 * Restore the switch, but first copy the bootstrap V=P L1[0] entry into
++	 * the incoming TTBR0: the framebuffer VA=PA (0x9c000000 / boot_args
++	 * Video 0x90000000) lives in that L1[0] V=P L2 table, so the fb VA stays
++	 * mapped after the switch. The rest of TTBR0 stays invalid and TTBR1 is
++	 * still cpu_ttep, so XNU's post-switch assumptions hold. */
++	invalid_tte[0] = boot_tte[0];
++	cepheus_early_mark(8, "vm 108: fb L1[0] copied, switch TTBR0");
++	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
+ 
+ 	flush_mmu_tlb();
+ 	kva_active = TRUE;
