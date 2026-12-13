@@ -1,0 +1,15 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1422,4 +1422,6 @@
+ 	 */
++	cepheus_early_mark(7, "vm y1: post text");
+ 	arm_vm_page_granular_RWNX(segDATACONSTB, segSizeDATACONST, ARM64_GRANULE_ALLOW_BLOCK);
+ 
++	cepheus_early_mark(7, "vm y2: post datac");
+ 	arm_vm_page_granular_ROX(segTEXTEXECB, segSizeTEXTEXEC, ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT);
+@@ -1433,2 +1435,3 @@
+ 	/* DATA segment will remain RWNX */
++	cepheus_early_mark(7, "vm y3: post textexec");
+ 	cepheus_early_mark(7, "vm x6: pre data");
