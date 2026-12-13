@@ -152,6 +152,8 @@ jobs:
         #             (hangs pre-corecrypto at a3L->a4; use slide=0)
         # 0101   16T: dense probes after vm d to locate phystokv(-0x1000)
         #             PANIC reached after early_random bypass succeeded
+        # 0102   16T: probes around the 3 phystokv calls in arm_vm_prot_init()
+        #             (TrustCache/AuxKC) to pinpoint the -0x1000 Illegal PA
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -183,7 +185,8 @@ jobs:
             0098-16t-arm-vm-init-probes \
             0099-16t-arm-vm-init-entry-fine \
             0100-16t-bypass-arm-vm-early-random \
-            0101-16t-arm-vm-mid-probes
+            0101-16t-arm-vm-mid-probes \
+            0102-16t-arm-vm-prot-phystokv-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

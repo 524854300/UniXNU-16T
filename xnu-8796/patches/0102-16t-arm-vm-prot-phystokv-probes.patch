@@ -1,0 +1,30 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1289,2 +1289,3 @@
+ 		err = SecureDTGetProperty(memory_map, "TrustCache", (void const **)&trustCacheRange, &trustCacheRangeSize);
++	cepheus_early_mark(7, "vm q: tc prop read");
+ 		if (err == kSuccess) {
+@@ -1294,3 +1295,4 @@
+ 
+-			vm_offset_t const trustCacheRegion = phystokv(trustCacheRange->paddr);
++			cepheus_early_mark(7, "vm r: pre tc phys");
++	vm_offset_t const trustCacheRegion = phystokv(trustCacheRange->paddr);
+ 			if (trustCacheRegion < segLOWEST) {
+@@ -1315,2 +1317,3 @@
+ 			segSizeTRUSTCACHE = trustCacheRange->length;
++	cepheus_early_mark(7, "vm s: tc phys ok");
+ 		}
+@@ -1346,2 +1349,3 @@
+ 	assert(auxKC_header_range_size == sizeof(DTMemoryMapRange));
++	cepheus_early_mark(7, "vm t: auxkc prop read");
+ 
+@@ -1351,2 +1355,3 @@
+ 
++	cepheus_early_mark(7, "vm u: pre auxkc phys");
+ 	auxkc_mh = phystokv(auxKC_header_range->paddr);
+@@ -1356,2 +1361,3 @@
+ 		auxkc_right_above = segLOWEST;
++	cepheus_early_mark(7, "vm v: auxkc phys ok");
+ 		segLOWEST = auxkc_base;
