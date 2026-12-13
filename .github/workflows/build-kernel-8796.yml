@@ -154,6 +154,8 @@ jobs:
         #             PANIC reached after early_random bypass succeeded
         # 0102   16T: probes around the 3 phystokv calls in arm_vm_prot_init()
         #             (TrustCache/AuxKC) to pinpoint the -0x1000 Illegal PA
+        # 0103   16T: skip TrustCache block in arm_vm_prot_init() - DT paddr
+        #             reads -0x1000, phystokv() panics; segTRUSTCACHE stays 0
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -186,7 +188,8 @@ jobs:
             0099-16t-arm-vm-init-entry-fine \
             0100-16t-bypass-arm-vm-early-random \
             0101-16t-arm-vm-mid-probes \
-            0102-16t-arm-vm-prot-phystokv-probes
+            0102-16t-arm-vm-prot-phystokv-probes \
+            0103-16t-bypass-trustcache-phystokv
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

@@ -1,0 +1,13 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1290,3 +1290,3 @@
+ 	cepheus_early_mark(7, "vm q: tc prop read");
+-		if (err == kSuccess) {
++		if (0) { /* 0103: skip TrustCache - DT paddr invalid (-0x1000) on this device */
+ 			if (trustCacheRangeSize != sizeof(DTMemoryMapRange)) {
+@@ -1319,2 +1319,3 @@
+ 		}
++	cepheus_early_mark(7, "vm w: tc bypassed");
+ 	}
