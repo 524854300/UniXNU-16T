@@ -1,0 +1,38 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1322,2 +1322,3 @@
+ 
++	cepheus_early_mark(7, "vm x1: pre extra");
+ 	if (segSizeEXTRADATA != 0) {
+@@ -1335,2 +1336,3 @@
+ 
++	cepheus_early_mark(7, "vm x2: post extra");
+ 	const DTMemoryMapRange *auxKC_range, *auxKC_header_range;
+@@ -1375,3 +1377,5 @@
+ noAuxKC:
++	cepheus_early_mark(7, "vm x3: noauxkc");
+ 	/* Map coalesced kext TEXT segment RWNX for now */
++	cepheus_early_mark(7, "vm x4: pre prlb");
+ 	arm_vm_page_granular_RWNX(segPRELINKTEXTB, segSizePRELINKTEXT, ARM64_GRANULE_ALLOW_BLOCK); // Refined in OSKext::readPrelinkedExtensions
+@@ -1411,2 +1415,3 @@
+ 	 */
++	cepheus_early_mark(7, "vm x5: pre text");
+ 	arm_vm_page_granular_RNX(segTEXTB, segSizeTEXT, ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT);
+@@ -1428,2 +1433,3 @@
+ 	/* DATA segment will remain RWNX */
++	cepheus_early_mark(7, "vm x6: pre data");
+ 	arm_vm_page_granular_RWNX(segDATAB, segSizeDATA, ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT);
+@@ -1440,2 +1446,3 @@
+ 
++	cepheus_early_mark(7, "vm x7: pre kld");
+ 	arm_vm_page_granular_ROX(segKLDB, segSizeKLD, ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT);
+@@ -1444,2 +1451,3 @@
+ 	arm_vm_page_granular_RWNX(segPLKLINKEDITB, segSizePLKLINKEDIT, ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT); // Coalesced kext LINKEDIT segment
++	cepheus_early_mark(7, "vm x8: pre last");
+ 	arm_vm_page_granular_ROX(segLASTB, segSizeLAST, ARM64_GRANULE_ALLOW_BLOCK); // __LAST may be empty, but we cannot assume this
+@@ -1456,2 +1464,3 @@
+ 	/* Record the bounds of the kernelcache. */
++	cepheus_early_mark(7, "vm x9: prot done");
+ 	vm_kernelcache_base = segLOWEST;
