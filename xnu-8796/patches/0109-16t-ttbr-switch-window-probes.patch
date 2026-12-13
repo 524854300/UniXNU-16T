@@ -1,0 +1,25 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2241,13 +2241,19 @@
+ 	 * still cpu_ttep, so XNU's post-switch assumptions hold. */
+ 	invalid_tte[0] = boot_tte[0];
+ 	cepheus_early_mark(8, "vm 108: fb L1[0] copied, switch TTBR0");
++	/* 16T 0109: pin the reboot point inside the switch window. */
++	cepheus_early_mark(8, "vm w1: pre set_mmu_ttb");
+ 	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
+-
++	cepheus_early_mark(8, "vm w2: post set_mmu_ttb");
+ 	flush_mmu_tlb();
++	cepheus_early_mark(8, "vm w3: post flush tlb");
+ 	kva_active = TRUE;
++	cepheus_early_mark(8, "vm w4: post kva_active");
+ 	// global table pointers may need to be different due to physical aperture remapping
+ 	cpu_tte = (tt_entry_t*)(phystokv(cpu_ttep));
++	cepheus_early_mark(8, "vm w5: post cpu_tte");
+ 	invalid_tte = (tt_entry_t*)(phystokv(invalid_ttep));
++	cepheus_early_mark(8, "vm w6: post invalid_tte");
+ 
+ 	// From here on out, we're off the bootstrap translation tables.
+ 
