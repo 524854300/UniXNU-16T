@@ -26,10 +26,3 @@ index 0000000..1111111 100644
  	ptpage_vaddr = alloc_ptpage(TRUE);
 +	cepheus_early_mark(5, "vm f: l2fill");
  	*cpu_l2_tte = (kvtophys(ptpage_vaddr) & ARM_TTE_TABLE_MASK) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | ARM_TTE_TABLE_PXN | ARM_TTE_TABLE_XN;
-@@ -2146,4 +2152,6 @@
- 	ml_enable_monitor();
-+	cepheus_early_mark(8, "vm g: monitor ok");
- 
- 	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
-+	cepheus_early_mark(9, "vm h: ttb switched");
- 
