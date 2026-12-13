@@ -1,0 +1,23 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1847,2 +1847,3 @@
+ 	gPhysSize = mem_size = ((gPhysBase + args->memSize) & ~PAGE_MASK) - gPhysBase;
++	cepheus_early_mark(6, "vm a1: memsize ok");
+ 
+@@ -1855,2 +1856,3 @@
+ 		max_mem_actual = mem_actual;
++	cepheus_early_mark(5, "vm a2: clamp ok");
+ 	}
+@@ -1863,4 +1865,6 @@
+ 	physmap_base = VM_MIN_KERNEL_ADDRESS - (physmap_l1_entries << ARM_TT_L1_SHIFT);
++	cepheus_early_mark(11, "vm a3L: physmapbase(large) ok");
+ #else
+ 	physmap_base = phystokv(args->topOfKernelData);
++	cepheus_early_mark(11, "vm a3: physmapbase(small) ok");
+ #endif
+@@ -1869,2 +1873,3 @@
+ 	uint64_t physmap_slide = early_random() & ARM64_PHYSMAP_SLIDE_MASK & ~((uint64_t)PAGE_MASK);
++	cepheus_early_mark(12, "vm a4: early_random ok");
+ 	assert(physmap_slide < ARM64_PHYSMAP_SLIDE_RANGE);

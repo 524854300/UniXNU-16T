@@ -146,6 +146,8 @@ jobs:
         #             processor_state_update_idle() (pset0 not init / no pset lock)
         # 0098   16T: probes inside arm_vm_init() (mem params/pagetables/segs/
         #             TTBR switch) to pinpoint hang after FINE post bootstrap
+        # 0099   16T: fine probes in the vm a->vm b window of arm_vm_init()
+        #             (memsize/clamp/physmapbase/early_random suspects)
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -174,7 +176,8 @@ jobs:
             0095-16t-processor-bootstrap-probes \
             0096-16t-processor-init-fine \
             0097-16t-bypass-idle-loadaverage \
-            0098-16t-arm-vm-init-probes
+            0098-16t-arm-vm-init-probes \
+            0099-16t-arm-vm-init-entry-fine
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
