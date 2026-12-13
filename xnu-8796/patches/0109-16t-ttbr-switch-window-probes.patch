@@ -2,20 +2,21 @@ diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
 index 0000000..1111111 100644
 --- a/osfmk/arm64/arm_vm_init.c
 +++ b/osfmk/arm64/arm_vm_init.c
-@@ -2242,8 +2242,16 @@
+@@ -2242,8 +2242,15 @@
  	invalid_tte[0] = boot_tte[0];
  	cepheus_early_mark(8, "vm 108: fb L1[0] copied, switch TTBR0");
 -	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
-+	/* 16T 0109v4 (supersedes 0109v2 + 0110):
-+	 * keep bootstrap TTBR0 so the framebuffer stays mapped; 0109 showed
-+	 * w1/w2 but not w3 (post-flush), and 0107 reboots even with fb intact.
-+	 * Add dense marks AFTER flush to pin the exact reset line. */
+-
+-	flush_mmu_tlb();
++	/* 16T 0109v5 (supersedes v4): v4 proved w1/w2 print (TTBR0 kept, fb
++	 * visible) but w3/w4 never do; 0107 also resets with TTBR0 kept. So the
++	 * reset line is flush_mmu_tlb(), not the TTBR switch. Skip BOTH. */
 +	cepheus_early_mark(8, "vm w1: pre set_mmu_ttb(skipped)");
 +	/* set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK); */
 +	cepheus_early_mark(8, "vm w2: post set_mmu_ttb(skipped)");
- 
- 	flush_mmu_tlb();
-+	cepheus_early_mark(8, "vm w3: post flush tlb");
++
++	/* flush_mmu_tlb(); */
++	cepheus_early_mark(8, "vm w3: post flush(skipped)");
  	kva_active = TRUE;
 +	cepheus_early_mark(8, "vm w4: post kva_active");
  	// global table pointers may need to be different due to physical aperture remapping
