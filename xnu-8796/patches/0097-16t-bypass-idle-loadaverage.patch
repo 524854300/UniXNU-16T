@@ -1,0 +1,16 @@
+diff --git a/osfmk/kern/processor.c b/osfmk/kern/processor.c
+index 0000000..1111111 100644
+--- a/osfmk/kern/processor.c
++++ b/osfmk/kern/processor.c
+@@ -455,7 +455,11 @@
+ 	bit_clear(processor->processor_set->cpu_running_cluster_shared_rsrc_thread[CLUSTER_SHARED_RSRC_TYPE_RR], processor->cpu_id);
+ 	bit_clear(processor->processor_set->cpu_running_cluster_shared_rsrc_thread[CLUSTER_SHARED_RSRC_TYPE_NATIVE_FIRST], processor->cpu_id);
+ #endif /* CONFIG_SCHED_EDGE */
++	cepheus_early_mark(6, "pi f: pre-loadavg");
++#if 0  /* 0097: pset0 sched state not init before sched_init(); no pset lock held */
+ 	sched_update_pset_load_average(processor->processor_set, 0);
++#endif
++	cepheus_early_mark(7, "pi g: post-loadavg");
+ }
+ 
+ void
