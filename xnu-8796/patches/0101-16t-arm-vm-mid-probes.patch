@@ -1,0 +1,42 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1963,2 +1963,3 @@
+ 	avail_end = gPhysBase + mem_size;
++	cepheus_early_mark(6, "vm g: availend ok");
+ 	assert(!(avail_end & PAGE_MASK));
+@@ -1979,2 +1980,3 @@
+ 	init_ptpages(cpu_tte, gVirtBase, dynamic_memory_begin, TRUE, ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
++	cepheus_early_mark(6, "vm h: l1 kva ptpages ok");
+ 
+@@ -1987,2 +1989,3 @@
+ 	init_ptpages(cpu_tte, physmap_base, ROUND_L1(physmap_end), TRUE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
++	cepheus_early_mark(6, "vm i: physmap ptpages ok");
+ #endif
+@@ -2024,2 +2027,3 @@
+ 	segLASTDATACONSTB = (vm_offset_t) getsegdatafromheader(&_mh_execute_header, "__LASTDATA_CONST", &segSizeLASTDATACONST);
++	cepheus_early_mark(6, "vm j: segs parsed");
+ 
+@@ -2082,2 +2086,3 @@
+ 	vm_set_page_size();
++	cepheus_early_mark(7, "vm k: pagesize set");
+ 
+@@ -2103,2 +2108,3 @@
+ 	arm_vm_prot_init(args);
++	cepheus_early_mark(7, "vm l: prot init ok");
+ 
+@@ -2110,2 +2116,3 @@
+ 	va_l1 = va_l2 = LOW_GLOBAL_BASE_ADDRESS;
++	cepheus_early_mark(7, "vm m: lowglobal begin");
+ 	cpu_l1_tte = cpu_tte + ((va_l1 & ARM_TT_L1_INDEX_MASK) >> ARM_TT_L1_SHIFT);
+@@ -2127,2 +2134,3 @@
+ 	init_ptpages(cpu_tte, dynamic_memory_begin, ROUND_L1(dynamic_memory_begin), FALSE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
++	cepheus_early_mark(7, "vm n: dyn ptpages ok");
+ #else
+@@ -2149,3 +2157,5 @@
+ 	arm_vm_physmap_init(args);
++	cepheus_early_mark(9, "vm o: physmap init ok");
+ 	set_mmu_ttb_alternate(cpu_ttep & TTBR_BADDR_MASK);
++	cepheus_early_mark(9, "vm p: ttb alt ok");
+ 
