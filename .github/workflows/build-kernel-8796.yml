@@ -177,6 +177,10 @@ jobs:
         #             around set_mmu_ttb/flush_mmu_tlb/kva_active/phystokv pin the
         #             exact faulting line before stage10 (stage10/12/14 display:
         #             0012 raised mark limit to >20 with 2-digit printing).
+        # 0110   16T: 0109 showed w1/w2 but not w3 (post flush) with TTBR0
+        #             switched (fb dropped); 0107 reboots even with fb intact.
+        #             Keep bootstrap TTBR0 (fb visible) + dense marks AFTER flush
+        #             (w3..w6) to see how far execution gets before the reset.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -216,7 +220,8 @@ jobs:
             0106-16t-granular-tte-bypass \
             0107-16t-keep-fb-console \
             0108-16t-restore-ttbr0-with-fb-l1 \
-            0109-16t-ttbr-switch-window-probes
+            0109-16t-ttbr-switch-window-probes \
+            0110-16t-postflush-dense-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

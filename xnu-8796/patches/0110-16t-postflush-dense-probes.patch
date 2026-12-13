@@ -1,0 +1,30 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2243,15 +2243,23 @@
+ 	cepheus_early_mark(8, "vm 108: fb L1[0] copied, switch TTBR0");
+ 	/* 16T 0109 v2: pin the reboot point inside the TTBR0 switch window. */
+ 	cepheus_early_mark(8, "vm w1: pre set_mmu_ttb");
+-	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
+-	cepheus_early_mark(8, "vm w2: post set_mmu_ttb");
++	/* 16T 0110: 0109 pinned the reboot to the flush window, but w3 (post
++	 * flush) was invisible because the switch dropped fb mapping. 0107 showed
++	 * the reboot also happens with fb intact. Keep bootstrap TTBR0 here so the
++	 * fb stays visible, and add dense marks AFTER flush to see exactly how far
++	 * execution gets before the watchdog reset. */
++	/* set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK); */
++	cepheus_early_mark(8, "vm w2: post set_mmu_ttb(skipped)");
+ 
+ 	flush_mmu_tlb();
+ 	cepheus_early_mark(8, "vm w3: post flush tlb");
+ 	kva_active = TRUE;
++	cepheus_early_mark(8, "vm w4: post kva_active");
+ 	// global table pointers may need to be different due to physical aperture remapping
+ 	cpu_tte = (tt_entry_t*)(phystokv(cpu_ttep));
++	cepheus_early_mark(8, "vm w5: post phystokv cpu_tte");
+ 	invalid_tte = (tt_entry_t*)(phystokv(invalid_ttep));
++	cepheus_early_mark(8, "vm w6: post phystokv invalid_tte");
+ 
+ 	// From here on out, we're off the bootstrap translation tables.
+ 
