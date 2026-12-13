@@ -1,0 +1,34 @@
+diff --git a/osfmk/kern/processor.c b/osfmk/kern/processor.c
+index 0000000..1111111 100644
+--- a/osfmk/kern/processor.c
++++ b/osfmk/kern/processor.c
+@@ -254,6 +254,7 @@
+ 
+ 	assert(cpu_id < MAX_SCHED_CPUS);
+ 	processor->cpu_id = cpu_id;
++	cepheus_early_mark(12, "pi a: cpuid ok");
+ 
+ 	if (processor != master_processor) {
+ 		/* Scheduler state for master_processor initialized in sched_init() */
+@@ -261,9 +262,11 @@
+ 	}
+ 
+ 	processor->state = PROCESSOR_OFF_LINE;
++	cepheus_early_mark(13, "pi b: sched ok");
+ 	processor->active_thread = processor->startup_thread = processor->idle_thread = THREAD_NULL;
+ 	processor->processor_set = pset;
+ 	processor_state_update_idle(processor);
++	cepheus_early_mark(17, "pi c: idle ok");
+ 	processor->starting_pri = MINPRI;
+ 	processor->quantum_end = UINT64_MAX;
+ 	processor->deadline = UINT64_MAX;
+@@ -288,7 +291,9 @@
+ 		    running_timer_funcs[i], processor);
+ 		running_timer_clear(processor, i);
+ 	}
++	cepheus_early_mark(19, "pi d: timerq ok");
+ 	recount_processor_init(processor);
++	cepheus_early_mark(5, "pi e: recount ok");
+ 	simple_lock_init(&processor->start_state_lock, 0);
+ 	cepheus_early_mark(11, "pi simplelock ok");
+ 

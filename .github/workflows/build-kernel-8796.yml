@@ -140,6 +140,8 @@ jobs:
         #             @locks_arm.c:740 panic right after FINE post cpu_init)
         # 0095   16T: probes in processor_bootstrap()/processor_init() to pinpoint
         #             silent hang after FINE post cpu_init (pset_lock suspect)
+        # 0096   16T: fine probes inside processor_init() between pi enter and
+        #             pi simplelock ok (idle/timerq/recount suspects)
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -165,7 +167,8 @@ jobs:
             0092-16t-do-cacheid-probes \
             0093-16t-do-cacheid-kprintf-bypass \
             0094-16t-disable-lck-spin-verify \
-            0095-16t-processor-bootstrap-probes
+            0095-16t-processor-bootstrap-probes \
+            0096-16t-processor-init-fine
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
