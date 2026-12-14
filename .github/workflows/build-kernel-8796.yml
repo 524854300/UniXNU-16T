@@ -326,6 +326,17 @@ jobs:
         #             phystokv(ptp_phys) (static VA) to pmap_init_pte_page, in
         #             both I/O loops, with "io 0125:" marks. Post-0124 CI-real
         #             source; git apply OK. All prior patches unchanged.
+        # 0126   16T: 0125 photo a7308c2f (static 26min vs 918952e4) - boot
+        #             now runs TWO pmap_data_bootstrap passes (framebuffer is
+        #             a 72-row ring). Photo bottom stops at
+        #             "pdb 0118: ptd_root -> LOW VA", NO following
+        #             "ppattr VA=0x". But pmap_data.c lines 712-713 after that
+        #             mark are pure assign+round_page (cannot fault). 0126
+        #             inserts 7 dense "pdb 0126:" probes (stage 15) between
+        #             ptd_root and the memsets to pin the EXACT last statement
+        #             on the next photo. ZERO behaviour change (marks only).
+        #             Generated against CI-real pmap_data.c (Apple tag + 0113),
+        #             git apply OK. All prior patches unchanged.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -372,7 +383,8 @@ jobs:
             0122-16t-io-page-table-probes \
             0123-16t-io-l1-lowva \
             0124-16t-io-alloc-lowva \
-            0125-16t-init-pte-static-va
+            0125-16t-init-pte-static-va \
+            0126-16t-pdb-dense-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
