@@ -223,6 +223,12 @@ jobs:
         #             write ((char*)pmap_struct_start) and relabels marks to
         #             "pb 0119:" to tell versions apart. OLD side stays Apple tag
         #             original line -> CI apply stable.
+        #             v3 (0120): 0119 photo (828c235b) proved post memset LOWVA
+        #             appears, then stops at "pb 0112: pre bitmap_full" no post
+        #             -> asid_bitmap=(bitmap_t*)phystokv(avail_start) at pmap.c:2202
+        #             is STILL a high VA pointer; bitmap_full(&asid_bitmap[0])
+        #             writes it -> fault. v3 assigns asid_bitmap the LOW VA (=PA
+        #             avail_start), relabels asid/bitmap marks "pb 0120:".
         # 0113   16T: 0112 photo (2c3f56f2) showed "pb 0112: pre data_boot" as
         #             the LAST mark with no "post data_boot" -> reset is INSIDE
         #             pmap_data_bootstrap(). Add dense marks around every

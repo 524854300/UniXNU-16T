@@ -45,9 +45,10 @@ index 0000000..1111111 100644
  
  	const pmap_paddr_t pmap_struct_start = avail_start;
  
-+	cepheus_early_mark(8, "pb 0112: pre asid phystokv");
- 	asid_bitmap = (bitmap_t*)phystokv(avail_start);
-+	cepheus_early_mark(8, "pb 0112: post asid phystokv");
+-	asid_bitmap = (bitmap_t*)phystokv(avail_start);
++	cepheus_early_mark(8, "pb 0120: pre asid LOWVA");
++	asid_bitmap = (bitmap_t*)avail_start;
++	cepheus_early_mark(8, "pb 0120: post asid LOWVA");
  	avail_start = round_page(avail_start + asid_table_size);
  
 -	memset((char *)phystokv(pmap_struct_start), 0, avail_start - pmap_struct_start);
@@ -61,10 +62,10 @@ index 0000000..1111111 100644
  	virtual_space_start = vstart;
  	virtual_space_end = VM_MAX_KERNEL_ADDRESS;
  
-+	cepheus_early_mark(8, "pb 0112: pre bitmap_full");
++	cepheus_early_mark(8, "pb 0120: pre bitmap_full");
  	bitmap_full(&asid_bitmap[0], pmap_max_asids);
  	bitmap_full(&asid_plru_bitmap[0], MAX_HW_ASIDS);
-+	cepheus_early_mark(8, "pb 0112: post bitmap_full");
++	cepheus_early_mark(8, "pb 0120: post bitmap_full");
  	// Clear the highest-order bit, which corresponds to MAX_HW_ASIDS + 1
  	asid_plru_bitmap[MAX_HW_ASIDS >> 6] = ~(1ULL << 63);
  
