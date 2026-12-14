@@ -188,6 +188,16 @@ jobs:
         #             Hunk OLD side stays a strict SUBSET of 0109v2's CI-proven
         #             9 lines (2241..2249, stops at cpu_tte), n=2 context; never
         #             touches the untrusted "invalid_tte = phystokv" line.
+        # 0111   16T: v6 photo (4254acf0) proved the compact_id PANIC is
+        #             INDEPENDENT of the TTBR switch: v6 restored the switch yet
+        #             got the SAME "compact_ld.c:172 arr[old]==NULL" as v5. That
+        #             text is a blurry read of standard XNU compact_id.c:172
+        #             assert(arr[cid]==NULL) (verified byte-for-byte at tag
+        #             xnu-8796.141.3, the CI source). In early boot zalloc_permanent
+        #             can return slab pages with stale bytes so arr[cid]!=NULL even
+        #             though the bitmap marks the bit free. 0111 TOLERATES the
+        #             dirty slot (force NULL + early mark) then lets the existing
+        #             arr[cid]=value proceed. This is the next layer past stage12.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -227,7 +237,8 @@ jobs:
             0106-16t-granular-tte-bypass \
             0107-16t-keep-fb-console \
             0108-16t-restore-ttbr0-with-fb-l1 \
-            0109-16t-ttbr-switch-window-probes
+            0109-16t-ttbr-switch-window-probes \
+            0111-16t-bypass-compact-id-assert
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

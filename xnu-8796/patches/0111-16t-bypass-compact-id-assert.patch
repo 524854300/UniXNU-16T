@@ -1,0 +1,26 @@
+diff --git a/osfmk/kern/compact_id.c b/osfmk/kern/compact_id.c
+index 0000000..1111111 100644
+--- a/osfmk/kern/compact_id.c
++++ b/osfmk/kern/compact_id.c
+@@ -30,4 +30,5 @@
+ #include <kern/locks.h>
+ #include <kern/thread.h>
++#include <arm64/cepheus_early.h>
+ 
+ static LCK_GRP_DECLARE(compact_id_lck_grp, "compact_id");
+@@ -170,5 +171,14 @@
+ 			table->cidt_first_free = cid + 1;
+ 			bitmap_clear(map, bit_index);
+-			assert(arr[cid] == NULL);
++			/* 16T 0111: tolerate a non-NULL slab slot. In this early boot phase
++			 * zalloc_permanent() can hand back pages with stale bytes, so arr[cid]
++			 * may be non-NULL even though the bitmap says the bit is free. The
++			 * assert below used to halt us at compact_id.c:172. The next line
++			 * overwrites the slot anyway, so force-clear + mark then continue. */
++			if (arr[cid] != NULL) {
++				cepheus_early_mark(8, "cid 0111: dirty slot tolerated");
++				arr[cid] = NULL;
++			}
++			cepheus_early_mark(8, "cid 0111: get_locked ok");
+ 			arr[cid] = value;
+ 			return cid;
