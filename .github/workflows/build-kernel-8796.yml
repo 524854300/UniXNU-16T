@@ -208,6 +208,14 @@ jobs:
         #             to pin the last-reached line. Baseline = Apple tag
         #             xnu-8796.141.3 pmap.c (bootstrap区 verified 180/180; 0008
         #             only touches unrelated line 4676).
+        # 0113   16T: 0112 photo (2c3f56f2) showed "pb 0112: pre data_boot" as
+        #             the LAST mark with no "post data_boot" -> reset is INSIDE
+        #             pmap_data_bootstrap(). Add dense marks around every
+        #             suspicious node there (DT scans pv_targets/io_rgns, each
+        #             phystokv(avail_start) table allocation pp_attr/pv_head/ptd_root,
+        #             the big memset, ptd_bootstrap, load_io_rgns, cpu_data_init).
+        #             Baseline = Apple tag xnu-8796.141.3 pmap_data.c (no patch in
+        #             the set touches this file -> CI source is pristine tag).
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -249,7 +257,8 @@ jobs:
             0108-16t-restore-ttbr0-with-fb-l1 \
             0109-16t-ttbr-switch-window-probes \
             0111-16t-bypass-compact-id-assert \
-            0112-16t-pmap-bootstrap-probes
+            0112-16t-pmap-bootstrap-probes \
+            0113-16t-pmap-data-bootstrap-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
