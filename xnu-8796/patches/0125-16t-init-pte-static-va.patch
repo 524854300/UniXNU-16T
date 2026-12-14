@@ -1,0 +1,32 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2417,11 +2417,12 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 			ptp = (pt_entry_t *) ptp_phys;	/* 0124: LOW VA = PA (no kvtophys) */
+ 			cepheus_early_mark(15, "io 0124: post alloc lowVA");
+ 
+ 			bzero(ptp, ARM_PGBYTES);
+ 			cepheus_early_mark(15, "io 0122: post bzero");
+-			pmap_init_pte_page(kernel_pmap, ptp, va_l2, 3, TRUE);
++			cepheus_early_mark(15, "io 0125: init_pte staticVA");
++			pmap_init_pte_page(kernel_pmap, (pt_entry_t *)phystokv(ptp_phys), va_l2, 3, TRUE);
+ 			cepheus_early_mark(15, "io 0122: post init_pte");
+ 
+ 			*cpu_l2_tte = (pa_to_tte(ptp_phys)) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | ARM_DYNAMIC_TABLE_XN;
+ 			cepheus_early_mark(15, "io 0122: post TTE write");
+ 
+@@ -2487,11 +2488,12 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 			ptp_phys = avail_start - ARM_PGBYTES;	/* 0124: PA of this page */
+ 			ptp = (pt_entry_t *) ptp_phys;	/* 0124: LOW VA = PA (no kvtophys) */
+ 
+ 			bzero(ptp, ARM_PGBYTES);
+ 			cepheus_early_mark(15, "io 0124: loop2 post bzero lowVA");
+-			pmap_init_pte_page(kernel_pmap, ptp, va_l2, 3, TRUE);
++			cepheus_early_mark(15, "io 0125: loop2 init_pte staticVA");
++			pmap_init_pte_page(kernel_pmap, (pt_entry_t *)phystokv(ptp_phys), va_l2, 3, TRUE);
+ 
+ 			*cpu_l2_tte = (pa_to_tte(ptp_phys)) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | ARM_DYNAMIC_TABLE_XN;
+ 
+ 			va_l2 += ARM_TT_L2_SIZE;
+ 			cpu_l2_tte++;

@@ -312,6 +312,20 @@ jobs:
         #             stage14 (same phystokv+kvtophys pattern) to avoid a wasted
         #             cycle, with "io 0124:" marks. Post-0123 CI-real source;
         #             git apply OK. 0109v8/0111/0112v3/0113v5/0122v2/0123 unchanged.
+        # 0125   16T: 0124 photo (c213a1b9) - kvtophys bypass worked, reached
+        #             "io 0122: post bzero", then explicit PANIC:
+        #             "ml_static_vtop: Illegal VA: 0xc6158000; virt base
+        #             0xffffffe000704000, size 0x20000000 @arm_vm_init.c:121".
+        #             Root cause: pmap.c:6693 pmap_init_pte_page() calls
+        #             ml_static_vtop(pte_p), which REQUIRES a kernel static VA
+        #             in [gVirtBase, gVirtBase+gPhysSize). 0124 passed the LOW
+        #             VA=PA alias -> outside range -> PANIC. ml_static_vtop and
+        #             phystokv are inverses + pure arithmetic; pte_p page is
+        #             never dereferenced by pmap_init_pte_page/ptd_info_init.
+        #             0125 keeps ptp LOW VA=PA for bzero but passes
+        #             phystokv(ptp_phys) (static VA) to pmap_init_pte_page, in
+        #             both I/O loops, with "io 0125:" marks. Post-0124 CI-real
+        #             source; git apply OK. All prior patches unchanged.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -357,7 +371,8 @@ jobs:
             0113-16t-pmap-data-bootstrap-probes \
             0122-16t-io-page-table-probes \
             0123-16t-io-l1-lowva \
-            0124-16t-io-alloc-lowva
+            0124-16t-io-alloc-lowva \
+            0125-16t-init-pte-static-va
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
