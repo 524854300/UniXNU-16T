@@ -337,6 +337,18 @@ jobs:
         #             on the next photo. ZERO behaviour change (marks only).
         #             Generated against CI-real pmap_data.c (Apple tag + 0113),
         #             git apply OK. All prior patches unchanged.
+        # 0127   16T: 0126 photos cb71aef4 / 5be6eaa4 (33min apart, identical).
+        #             PASS 1 (boot TTBR0) showed ALL 7 stage-15 pdb 0126 marks
+        #             and reached pdb 0118 done; PASS 2 (post-switch) showed
+        #             NO stage-15 mark at all, stopping at ptd_root (stage 8).
+        #             stage-15 paint writes band x=720..768 + twin block and
+        #             dc cvac sync; likely unmapped/faulting after TTBR0 switch
+        #             INSIDE the mark, not in pmap_data logic. 0127 downgrades
+        #             the 7 marks 15->8 (stage 8 proven visible on pass 2) and
+        #             relabels pdb 0126->0127. ZERO behaviour change. If pass 2
+        #             now prints pdb 0127 marks, halt = stage-15 paint; if it
+        #             still stops at ptd_root, the fault is real. CI-real
+        #             pmap_data.c (Apple+0113+0126), git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -384,7 +396,8 @@ jobs:
             0123-16t-io-l1-lowva \
             0124-16t-io-alloc-lowva \
             0125-16t-init-pte-static-va \
-            0126-16t-pdb-dense-probes
+            0126-16t-pdb-dense-probes \
+            0127-16t-stage8-probe-downgrade
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
