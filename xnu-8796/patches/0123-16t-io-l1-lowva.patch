@@ -1,0 +1,32 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2272,11 +2272,11 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 	/* flush_mmu_tlb(); */
+ 	cepheus_early_mark(8, "vm w3: post flush(skipped)");
+ 	kva_active = TRUE;
+ 	cepheus_early_mark(8, "vm w4: post kva_active");
+ 	// global table pointers may need to be different due to physical aperture remapping
+-	cpu_tte = (tt_entry_t*)(phystokv(cpu_ttep));
++	cpu_tte = (tt_entry_t*)(cpu_ttep);	/* 0123: low VA = PA */
+ 	invalid_tte = (tt_entry_t*)(phystokv(invalid_ttep));
+ 	cepheus_early_mark(10, "TTBR0 off; TLB flushed");
+ 
+ 	// From here on out, we're off the bootstrap translation tables.
+ 
+@@ -2400,12 +2400,12 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 			va_l2_end = va_l1_end;
+ 		} else {
+ 			va_l2_end = MIN((va_l1 & ~ARM_TT_L1_OFFMASK) + ARM_TT_L1_SIZE, va_l1_end);
+ 		}
+ 
+-		cepheus_early_mark(15, "io 0122: pre l2 phystokv");
+-		cpu_l2_tte = ((tt_entry_t *) phystokv(((*cpu_l1_tte) & ARM_TTE_TABLE_MASK))) + ((va_l2 & ARM_TT_L2_INDEX_MASK) >> ARM_TT_L2_SHIFT);
++		cepheus_early_mark(15, "io 0123: lowVA fix active");
++		cpu_l2_tte = ((tt_entry_t *)((*cpu_l1_tte) & ARM_TTE_TABLE_MASK)) + ((va_l2 & ARM_TT_L2_INDEX_MASK) >> ARM_TT_L2_SHIFT);
+ 		cepheus_early_mark(15, "io 0122: post l2 phystokv");
+ 
+ 		while (va_l2 < va_l2_end) {
+ 			pt_entry_t *    ptp;
+ 			pmap_paddr_t    ptp_phys;
