@@ -50,9 +50,10 @@ index 0000000..1111111 100644
 +	cepheus_early_mark(8, "pb 0112: post asid phystokv");
  	avail_start = round_page(avail_start + asid_table_size);
  
-+	cepheus_early_mark(8, "pb 0112: pre memset phystokv");
- 	memset((char *)phystokv(pmap_struct_start), 0, avail_start - pmap_struct_start);
-+	cepheus_early_mark(8, "pb 0112: post memset phystokv");
+-	memset((char *)phystokv(pmap_struct_start), 0, avail_start - pmap_struct_start);
++	cepheus_early_mark(8, "pb 0119: pre memset LOWVA");
++	memset((char *)pmap_struct_start, 0, avail_start - pmap_struct_start);
++	cepheus_early_mark(8, "pb 0119: post memset LOWVA");
  
  	vm_first_phys = gPhysBase;
  	vm_last_phys = trunc_page(avail_end);

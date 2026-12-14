@@ -214,6 +214,15 @@ jobs:
         #             to pin the last-reached line. Baseline = Apple tag
         #             xnu-8796.141.3 pmap.c (bootstrap区 verified 180/180; 0008
         #             only touches unrelated line 4676).
+        #             v2 (0119): 0118 photo (a19d2747) proved the low-VA fix WORKS
+        #             - pmap_data_bootstrap fully completes ("pdb 0118: done"),
+        #             then execution stops at "pb 0112: pre memset phystokv" with
+        #             no post -> fault INSIDE pmap.c:2205 memset((char*)phystokv(
+        #             pmap_struct_start),...), SAME high-VA bug just fixed in
+        #             pmap_data.c. v2 replaces that memset with LOW VA=PA direct
+        #             write ((char*)pmap_struct_start) and relabels marks to
+        #             "pb 0119:" to tell versions apart. OLD side stays Apple tag
+        #             original line -> CI apply stable.
         # 0113   16T: 0112 photo (2c3f56f2) showed "pb 0112: pre data_boot" as
         #             the LAST mark with no "post data_boot" -> reset is INSIDE
         #             pmap_data_bootstrap(). Add dense marks around every
