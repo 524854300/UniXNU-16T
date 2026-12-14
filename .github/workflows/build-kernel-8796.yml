@@ -198,6 +198,16 @@ jobs:
         #             though the bitmap marks the bit free. 0111 TOLERATES the
         #             dirty slot (force NULL + early mark) then lets the existing
         #             arr[cid]=value proceed. This is the next layer past stage12.
+        # 0112   16T: 0111 photo (1fdeefd9) proved both cid marks appear and the
+        #             compact_id PANIC is GONE (bypass works), but execution then
+        #             returns to early arm_vm_init + green bar with no stage13/14:
+        #             a NEW silent reset inside pmap_bootstrap after compact_id.
+        #             Console still renders after TTBR0 switch (cid marks show),
+        #             so add dense fb marks at pmap_bootstrap key nodes (entry,
+        #             data/uat/sart bootstrap, phystokv/memset, bitmap_full, exit)
+        #             to pin the last-reached line. Baseline = Apple tag
+        #             xnu-8796.141.3 pmap.c (bootstrap区 verified 180/180; 0008
+        #             only touches unrelated line 4676).
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -238,7 +248,8 @@ jobs:
             0107-16t-keep-fb-console \
             0108-16t-restore-ttbr0-with-fb-l1 \
             0109-16t-ttbr-switch-window-probes \
-            0111-16t-bypass-compact-id-assert
+            0111-16t-bypass-compact-id-assert \
+            0112-16t-pmap-bootstrap-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

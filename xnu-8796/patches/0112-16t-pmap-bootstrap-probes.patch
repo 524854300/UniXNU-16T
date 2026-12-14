@@ -1,0 +1,77 @@
+diff --git a/osfmk/arm/pmap/pmap.c b/osfmk/arm/pmap/pmap.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -48,6 +48,7 @@
+ #include <kern/spl.h>
+ #include <kern/startup.h>
+ #include <kern/trustcache.h>
++#include <arm64/cepheus_early.h>
+ 
+ #include <os/overflow.h>
+ 
+@@ -2096,6 +2097,7 @@ pmap_bootstrap(
+ 	vm_offset_t vstart)
+ {
+ 	vm_map_offset_t maxoffset;
++	cepheus_early_mark(8, "pb 0112: entry");
+ 
+ 	lck_grp_init(&pmap_lck_grp, "pmap", LCK_GRP_ATTR_NULL);
+ 
+@@ -2178,18 +2180,22 @@ pmap_bootstrap(
+ 	 * pp_attr_table, etc). This function will use `avail_start` to allocate
+ 	 * space for these data structures.
+ 	 */
++	cepheus_early_mark(8, "pb 0112: pre data_boot");
+ 	pmap_data_bootstrap();
++	cepheus_early_mark(8, "pb 0112: post data_boot");
+ 
+ 	/**
+ 	 * Bootstrap any necessary UAT data structures and values needed from the device tree.
+ 	 */
+ 	uat_bootstrap();
++	cepheus_early_mark(8, "pb 0112: post uat");
+ 
+ 
+ 	/**
+ 	 * Bootstrap any necessary SART data structures and values needed from the device tree.
+ 	 */
+ 	sart_bootstrap();
++	cepheus_early_mark(8, "pb 0112: post sart");
+ 
+ 	/**
+ 	 * Don't make any assumptions about the alignment of avail_start before this
+@@ -2199,10 +2205,14 @@ pmap_bootstrap(
+ 
+ 	const pmap_paddr_t pmap_struct_start = avail_start;
+ 
++	cepheus_early_mark(8, "pb 0112: pre asid phystokv");
+ 	asid_bitmap = (bitmap_t*)phystokv(avail_start);
++	cepheus_early_mark(8, "pb 0112: post asid phystokv");
+ 	avail_start = round_page(avail_start + asid_table_size);
+ 
++	cepheus_early_mark(8, "pb 0112: pre memset phystokv");
+ 	memset((char *)phystokv(pmap_struct_start), 0, avail_start - pmap_struct_start);
++	cepheus_early_mark(8, "pb 0112: post memset phystokv");
+ 
+ 	vm_first_phys = gPhysBase;
+ 	vm_last_phys = trunc_page(avail_end);
+@@ -2222,8 +2232,10 @@ pmap_bootstrap(
+ 	virtual_space_start = vstart;
+ 	virtual_space_end = VM_MAX_KERNEL_ADDRESS;
+ 
++	cepheus_early_mark(8, "pb 0112: pre bitmap_full");
+ 	bitmap_full(&asid_bitmap[0], pmap_max_asids);
+ 	bitmap_full(&asid_plru_bitmap[0], MAX_HW_ASIDS);
++	cepheus_early_mark(8, "pb 0112: post bitmap_full");
+ 	// Clear the highest-order bit, which corresponds to MAX_HW_ASIDS + 1
+ 	asid_plru_bitmap[MAX_HW_ASIDS >> 6] = ~(1ULL << 63);
+ 
+@@ -2272,6 +2284,7 @@ pmap_bootstrap(
+ 	 * this is important.
+ 	 */
+ 	avail_start = round_page(avail_start);
++	cepheus_early_mark(8, "pb 0112: pmap_bootstrap done");
+ }
+ 
+ #if XNU_MONITOR
