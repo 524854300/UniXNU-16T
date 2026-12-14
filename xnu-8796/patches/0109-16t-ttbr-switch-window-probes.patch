@@ -2,22 +2,19 @@ diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
 index 0000000..1111111 100644
 --- a/osfmk/arm64/arm_vm_init.c
 +++ b/osfmk/arm64/arm_vm_init.c
-@@ -2242,8 +2242,19 @@
+@@ -2242,8 +2242,17 @@
  	invalid_tte[0] = boot_tte[0];
  	cepheus_early_mark(8, "vm 108: fb L1[0] copied, switch TTBR0");
--	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
++	/* 16T 0109v8: v7 completed pmap_bootstrap for the first time (pmap done
++	 * marks) but restarted before stage14. Its post-amble dereferences
++	 * cpu_l1_tte = phystokv(cpu_ttep) -> HIGH VA; with the switch skipped
++	 * TTBR0 stays bootstrap V=P 1:1 where high VA is unmapped -> fault.
++	 * v8 RESTORES the switch (high physmap VA valid), keeps flush skipped. */
++	cepheus_early_mark(8, "vm w1: pre set_mmu_ttb(restored-v8)");
+ 	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
 -
 -	flush_mmu_tlb();
-+	/* 16T 0109v7 (0116 A/B): 0115 photo proved even clearing ONE page at
-+	 * pp_attr_table=phystokv(avail_start) faults after the v6 TTBR0 switch,
-+	 * while the fb console (L1[0]) stays writable -> suspect the new
-+	 * invalid_ttep physmap lacks avail_start's page. A/B: SKIP the switch so
-+	 * TTBR0 stays the bootstrap V=P 1:1 map (covers all DRAM); flush stays
-+	 * skipped. If single-page clears now pass, the switch/invalid_ttep is the
-+	 * root cause; if they still fault, avail_start is outside physmap. */
-+	cepheus_early_mark(8, "vm w1: pre set_mmu_ttb(skipped-AB)");
-+	/* set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK); */
-+	cepheus_early_mark(8, "vm w2: post set_mmu_ttb(skipped-AB)");
++	cepheus_early_mark(8, "vm w2: post set_mmu_ttb(restored-v8)");
 +
 +	/* flush_mmu_tlb(); */
 +	cepheus_early_mark(8, "vm w3: post flush(skipped)");

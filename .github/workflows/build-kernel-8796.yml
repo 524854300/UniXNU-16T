@@ -186,14 +186,18 @@ jobs:
         #             1-page clear) proved even ONE page at pp_attr_table=
         #             phystokv(avail_start) faults after the v6 switch, while
         #             the fb console (L1[0]) stays writable.
-        #             v7 now SKIPS set_mmu_ttb (bootstrap V=P 1:1 map covers all
-        #             DRAM) + keeps flush skipped -> if the 1-page clears pass,
-        #             the switch/invalid_ttep physmap (missing avail_start page)
-        #             is the root cause; if they still fault, avail_start itself
-        #             is outside physmap. Labels w1/w2 "(skipped-AB)" distinguish
-        #             from v6. Hunk OLD side stays a strict SUBSET of 0109v2's
-        #             CI-proven 9 lines (2241..2249, stops at cpu_tte), n=2
-        #             context; never touches the untrusted invalid_tte line.
+        #             v7 SKIPPED set_mmu_ttb for A/B: 0120 photo proved the LOW-VA
+        #             fixes (0112/0113) work and pmap_bootstrap() COMPLETES for
+        #             the first time (both 'pb 0112: pmap_bootstrap done' and
+        #             'EARLY 13' marks) but restarts before stage14. The post-
+        #             pmap code dereferences cpu_l1_tte = phystokv(cpu_ttep) =
+        #             HIGH VA, which is UNMAPPED while TTBR0 stays bootstrap
+        #             V=P 1:1. v8 now RESTORES the switch (high physmap VA valid)
+        #             + keeps flush skipped, retaining all low-VA fixes. Labels
+        #             w1/w2 "(restored-v8)" distinguish v6 "(restored)" and v7
+        #             "(skipped-AB)". Hunk OLD side stays a strict SUBSET of
+        #             0109v2's CI-proven 9 lines (2241..2249, ends at cpu_tte),
+        #             n=2 context; never touches the untrusted invalid_tte line.
         # 0111   16T: v6 photo (4254acf0) proved the compact_id PANIC is
         #             INDEPENDENT of the TTBR switch: v6 restored the switch yet
         #             got the SAME "compact_ld.c:172 arr[old]==NULL" as v5. That
