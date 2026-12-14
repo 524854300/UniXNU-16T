@@ -300,6 +300,18 @@ jobs:
         #             the TTE PA (no phystokv), with one new mark
         #             "io 0123: lowVA fix active" for version confirmation.
         #             Generated against CI-real post-0122 source; git apply OK.
+        # 0124   16T: 0123 photo (bf407422) - lowVA fix worked, last mark was
+        #             "io 0122: post alloc_ptpage", no "post kvtophys". The
+        #             alloc_ptpage(FALSE) HIGH VA returned fine, but kvtophys()
+        #             uses the AT instruction + pmap_vtophys page-table walk;
+        #             after TTBR switch + kva_active the HIGH physmap VA is
+        #             unmapped -> fault. 0124 keeps alloc_ptpage's avail_start
+        #             bump but overrides ptp to a LOW VA=PA alias and computes
+        #             ptp_phys = avail_start - ARM_PGBYTES (no kvtophys). Also
+        #             fixes the SECOND uninstrumented CPUWINDOWS L3 loop after
+        #             stage14 (same phystokv+kvtophys pattern) to avoid a wasted
+        #             cycle, with "io 0124:" marks. Post-0123 CI-real source;
+        #             git apply OK. 0109v8/0111/0112v3/0113v5/0122v2/0123 unchanged.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -344,7 +356,8 @@ jobs:
             0112-16t-pmap-bootstrap-probes \
             0113-16t-pmap-data-bootstrap-probes \
             0122-16t-io-page-table-probes \
-            0123-16t-io-l1-lowva
+            0123-16t-io-l1-lowva \
+            0124-16t-io-alloc-lowva
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
