@@ -9,7 +9,7 @@ index 0000000..1111111 100644
 +#include <arm64/cepheus_early.h>
 +
 +static void
-+pdb0117_hex(uintptr_t v)
++pdb0118_hex(uintptr_t v)
 +{
 +	static const char hx[] = "0123456789abcdef";
 +	unsigned int i;
@@ -23,7 +23,7 @@ index 0000000..1111111 100644
  void
  pmap_data_bootstrap(void)
  {
-+	cepheus_early_mark(8, "pdb 0113: entry");
++	cepheus_early_mark(8, "pdb 0118: entry");
  	/**
  	 * Set ptd_per_page to the maximum number of (pt_desc_t + ptd_info_t) we can
  	 * fit in a single page. We need to allow for some padding between the two,
@@ -31,97 +31,99 @@ index 0000000..1111111 100644
  	const vm_size_t pv_head_size = round_page(npages * sizeof(pv_entry_t *));
  
  	/* Scan the device tree and override heuristics in the PV entry management code. */
-+	cepheus_early_mark(8, "pdb 0113: pre pv_targets");
++	cepheus_early_mark(8, "pdb 0118: pre pv_targets");
  	pmap_compute_pv_targets();
-+	cepheus_early_mark(8, "pdb 0113: post pv_targets");
++	cepheus_early_mark(8, "pdb 0118: post pv_targets");
  
  	/* Scan the device tree and figure out how many PPL-owned I/O regions there are. */
-+	cepheus_early_mark(8, "pdb 0113: pre io_rgns");
++	cepheus_early_mark(8, "pdb 0118: pre io_rgns");
  	const vm_size_t io_attr_table_size = pmap_compute_io_rgns();
-+	cepheus_early_mark(8, "pdb 0113: post io_rgns");
++	cepheus_early_mark(8, "pdb 0118: post io_rgns");
  
  #if HAS_GUARDED_IO_FILTER
  	/* Scan the device tree for the size of pmap-io-filter entries. */
-@@ -661,7 +676,9 @@ pmap_data_bootstrap(void)
+@@ -661,10 +676,12 @@ pmap_data_bootstrap(void)
  	 */
  	const pmap_paddr_t pmap_struct_start = avail_start;
  
-+	cepheus_early_mark(8, "pdb 0113: pre pp_attr phystokv");
- 	pp_attr_table = (pp_attr_t *)phystokv(avail_start);
-+	cepheus_early_mark(8, "pdb 0113: post pp_attr phystokv");
+-	pp_attr_table = (pp_attr_t *)phystokv(avail_start);
++	cepheus_early_mark(8, "pdb 0118: pp_attr -> LOW VA");
++	pp_attr_table = (pp_attr_t *)(uintptr_t)avail_start;
  	avail_start = PMAP_ALIGN(avail_start + pp_attr_table_size, __alignof(pmap_io_range_t));
  
- 	io_attr_table = (pmap_io_range_t *)phystokv(avail_start);
-@@ -681,7 +698,9 @@ pmap_data_bootstrap(void)
+-	io_attr_table = (pmap_io_range_t *)phystokv(avail_start);
++	cepheus_early_mark(8, "pdb 0118: io_attr -> LOW VA");
++	io_attr_table = (pmap_io_range_t *)(uintptr_t)avail_start;
+ 
+  #if HAS_GUARDED_IO_FILTER
+ 	/* Align avail_start to size of I/O filter entry. */
+@@ -672,7 +689,7 @@ pmap_data_bootstrap(void)
+ 
+ 	/* Allocate memory for io_filter_table. */
+ 	if (num_io_filter_entries != 0) {
+-		io_filter_table = (pmap_io_filter_entry_t *)phystokv(avail_start);
++		io_filter_table = (pmap_io_filter_entry_t *)(uintptr_t)avail_start;
+ 	}
+ 
+ 	/* Align avail_start for the next structure to be allocated. */
+@@ -681,7 +698,8 @@ pmap_data_bootstrap(void)
  	avail_start = PMAP_ALIGN(avail_start + io_attr_table_size, __alignof(pv_entry_t *));
  #endif /* HAS_GUARDED_IO_FILTER */
  
-+	cepheus_early_mark(8, "pdb 0113: pre pv_head phystokv");
- 	pv_head_table = (pv_entry_t **)phystokv(avail_start);
-+	cepheus_early_mark(8, "pdb 0113: post pv_head phystokv");
+-	pv_head_table = (pv_entry_t **)phystokv(avail_start);
++	cepheus_early_mark(8, "pdb 0118: pv_head -> LOW VA");
++	pv_head_table = (pv_entry_t **)(uintptr_t)avail_start;
  
  	/**
  	 * ptd_root_table must start on a page boundary because all of the math for
-@@ -690,16 +709,51 @@ pmap_data_bootstrap(void)
+@@ -690,16 +708,38 @@ pmap_data_bootstrap(void)
  	 */
  	avail_start = round_page(avail_start + pv_head_size);
  
-+	cepheus_early_mark(8, "pdb 0113: pre ptd_root phystokv");
- 	pt_desc_t *ptd_root_table = (pt_desc_t *)phystokv(avail_start);
-+	cepheus_early_mark(8, "pdb 0113: post ptd_root phystokv");
+-	pt_desc_t *ptd_root_table = (pt_desc_t *)phystokv(avail_start);
++	cepheus_early_mark(8, "pdb 0118: ptd_root -> LOW VA");
++	pt_desc_t *ptd_root_table = (pt_desc_t *)(uintptr_t)avail_start;
  	avail_start = round_page(avail_start + ptd_root_table_size);
  
 -	memset((char *)phystokv(pmap_struct_start), 0, avail_start - pmap_struct_start);
-+	cepheus_early_mark(8, "pdb 0117: ppattr VA=0x");
-+	pdb0117_hex((uintptr_t)pp_attr_table);
++	cepheus_early_mark(8, "pdb 0118: ppattr VA=0x");
++	pdb0118_hex((uintptr_t)pp_attr_table);
 +	cepheus_early_putc('\n');
-+	cepheus_early_mark(8, "pdb 0117: pstart PA=0x");
-+	pdb0117_hex((uintptr_t)pmap_struct_start);
++	cepheus_early_mark(8, "pdb 0118: pstart PA=0x");
++	pdb0118_hex((uintptr_t)pmap_struct_start);
 +	cepheus_early_putc('\n');
-+	cepheus_early_mark(8, "pdb 0117: avail  PA=0x");
-+	pdb0117_hex((uintptr_t)avail_start);
-+	cepheus_early_putc('\n');
-+	cepheus_early_mark(8, "pdb 0117: npages =0x");
-+	pdb0117_hex((uintptr_t)npages);
-+	cepheus_early_putc('\n');
-+	cepheus_early_mark(8, "pdb 0117: attrsz =0x");
-+	pdb0117_hex((uintptr_t)pp_attr_table_size);
-+	cepheus_early_putc('\n');
-+	cepheus_early_mark(8, "pdb 0117: memsz  =0x");
-+	pdb0117_hex((uintptr_t)mem_size);
-+	cepheus_early_putc('\n');
-+	cepheus_early_mark(8, "pdb 0115: pre clear1p pp_attr");
++	cepheus_early_mark(8, "pdb 0118: clear pp_attr");
 +	memset((char *)pp_attr_table, 0, PAGE_SIZE);
-+	cepheus_early_mark(8, "pdb 0115: post clear1p pp_attr");
-+	cepheus_early_mark(8, "pdb 0115: pre clear1p io_attr");
++	cepheus_early_mark(8, "pdb 0118: post clear pp_attr");
++	cepheus_early_mark(8, "pdb 0118: clear io_attr");
 +	memset((char *)io_attr_table, 0, PAGE_SIZE);
-+	cepheus_early_mark(8, "pdb 0115: post clear1p io_attr");
-+	cepheus_early_mark(8, "pdb 0115: pre clear1p pv_head");
++	cepheus_early_mark(8, "pdb 0118: post clear io_attr");
++	cepheus_early_mark(8, "pdb 0118: clear pv_head");
 +	memset((char *)pv_head_table, 0, PAGE_SIZE);
-+	cepheus_early_mark(8, "pdb 0115: post clear1p pv_head");
-+	cepheus_early_mark(8, "pdb 0115: pre clear1p ptd_root");
++	cepheus_early_mark(8, "pdb 0118: post clear pv_head");
++	cepheus_early_mark(8, "pdb 0118: clear ptd_root");
 +	memset((char *)ptd_root_table, 0, PAGE_SIZE);
-+	cepheus_early_mark(8, "pdb 0115: post clear1p ptd_root");
++	cepheus_early_mark(8, "pdb 0118: post clear ptd_root");
  
  	/* This function assumes that ptd_root_table has been zeroed out already. */
-+	cepheus_early_mark(8, "pdb 0113: pre ptd_bootstrap");
++	cepheus_early_mark(8, "pdb 0118: pre ptd_bootstrap");
  	ptd_bootstrap(ptd_root_table, num_ptd_pages);
-+	cepheus_early_mark(8, "pdb 0113: post ptd_bootstrap");
++	cepheus_early_mark(8, "pdb 0118: post ptd_bootstrap");
  
  	/* Load data about the PPL-owned I/O regions into io_attr_table and sort it. */
-+	cepheus_early_mark(8, "pdb 0113: pre load_io_rgns");
++	cepheus_early_mark(8, "pdb 0118: pre load_io_rgns");
  	pmap_load_io_rgns();
-+	cepheus_early_mark(8, "pdb 0113: post load_io_rgns");
++	cepheus_early_mark(8, "pdb 0118: post load_io_rgns");
  
  #if HAS_GUARDED_IO_FILTER
  	/* Load the I/O filters into io_filter_table and sort them. */
-@@ -736,7 +790,9 @@ pmap_data_bootstrap(void)
+@@ -736,7 +776,9 @@ pmap_data_bootstrap(void)
  	 * general machine-specific per-cpu data on PPL systems so it can be made
  	 * only writable by the PPL.
  	 */
-+	cepheus_early_mark(8, "pdb 0113: pre cpu_data_init");
++	cepheus_early_mark(8, "pdb 0118: pre cpu_data_init");
  	pmap_cpu_data_array_init();
-+	cepheus_early_mark(8, "pdb 0113: done");
++	cepheus_early_mark(8, "pdb 0118: done");
  }
  
  /**

@@ -237,7 +237,18 @@ jobs:
         #             avail_start PA, npages, pp_attr_table_size, mem_size. VA-PA
         #             gives the gVirtBase-gPhysBase offset -> tells if phystokv
         #             produced a high physmap VA that lacks a mapping.
-        #             OLD side still the single Apple memset line -> CI apply stable.
+        #             v5 (0118): 0117 photo (87278ae7) numbers = DECISIVE:
+        #             pp_attr VA=0xffffff8020800000 (HIGH physmap VA) but
+        #             pmap_struct_start PA=0xc66f8000 (LOW), phystokv(PA)=VA
+        #             verified exact; fb console (LOW VA=PA 0x9c000000) renders
+        #             fine -> low V=P 1:1 is writable, high physmap VA is NOT
+        #             mapped -> the memset fault. Unifies A/B: both switched v6
+        #             and reverted v7 fault because neither maps these high VA
+        #             table pointers. v5 assigns pp_attr/io_attr/io_filter/
+        #             pv_head/ptd_root pointers directly as LOW VA (=PA, valid
+        #             under boot V=P) instead of phystokv(), clears each one page
+        #             with "pdb 0118:" marks. OLD side still pristine Apple lines
+        #             (assignments + single memset) -> CI apply stable.
         #             Baseline = Apple tag xnu-8796.141.3 pmap_data.c (no patch in
         #             the set touches this file -> CI source is pristine tag).
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
