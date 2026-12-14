@@ -280,8 +280,15 @@ jobs:
         #             (HIGH VA deref) + alloc_ptpage/bzero/pmap_init_pte_page/
         #             *cpu_l2_tte HIGH VA write. 0122 adds 11 dense "io 0122:"
         #             marks across that loop to pin the exact faulting line.
-        #             Baseline = Apple tag xnu-8796.141.3 arm_vm_init.c (loop pristine;
-        #             0012 marks outside it, 0109 window ends at 2249 before it).
+        #             Baseline = CI-real source after patches 0010..0113 (2520
+        #             lines), reconstructed from build.log by
+        #             probe/simulate_ci_armvm.py. v1 was generated on the pristine
+        #             Apple tag: its final hunk expected a blank line after the
+        #             L1 loop, but CI already has
+        #             cepheus_early_mark(14, "early I/O page tables ready"); there.
+        #             Run 49241849098 therefore SKIPPED 0122 at arm_vm_init.c:2295
+        #             and the critical-patch gate failed the job. v2 uses the
+        #             CI-real OLD side; probe semantics are unchanged (11 marks).
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.

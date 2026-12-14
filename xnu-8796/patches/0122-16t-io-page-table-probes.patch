@@ -2,7 +2,7 @@ diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
 index 0000000..1111111 100644
 --- a/osfmk/arm64/arm_vm_init.c
 +++ b/osfmk/arm64/arm_vm_init.c
-@@ -2254,6 +2254,7 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+@@ -2381,6 +2381,7 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
  	 *    2MB + FrameBuffer size + 10MB for each 256MB segment
  	 */
  
@@ -10,7 +10,7 @@ index 0000000..1111111 100644
  	mem_segments = (mem_size + 0x0FFFFFFF) >> 28;
  
  	va_l1 = dynamic_memory_begin;
-@@ -2262,6 +2263,7 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+@@ -2389,6 +2390,7 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
  	va_l1_end = (va_l1_end + 0x00000000007FFFFFULL) & 0xFFFFFFFFFF800000ULL;
  
  	cpu_l1_tte = cpu_tte + ((va_l1 & ARM_TT_L1_INDEX_MASK) >> ARM_TT_L1_SHIFT);
@@ -18,7 +18,7 @@ index 0000000..1111111 100644
  
  	while (va_l1 < va_l1_end) {
  		va_l2 = va_l1;
-@@ -2273,20 +2275,28 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+@@ -2400,20 +2402,28 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
  			va_l2_end = MIN((va_l1 & ~ARM_TT_L1_OFFMASK) + ARM_TT_L1_SIZE, va_l1_end);
  		}
  
@@ -47,11 +47,11 @@ index 0000000..1111111 100644
  
  			va_l2 += ARM_TT_L2_SIZE;
  			cpu_l2_tte++;
-@@ -2295,6 +2305,7 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+@@ -2422,6 +2432,7 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
  		va_l1 = va_l2_end;
  		cpu_l1_tte++;
  	}
 +	cepheus_early_mark(15, "io 0122: L1 loop done, pre stage14");
+ 	cepheus_early_mark(14, "early I/O page tables ready");
  
  #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR)
- 	/*
