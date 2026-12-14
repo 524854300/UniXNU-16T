@@ -63,18 +63,18 @@ index 0000000..1111111 100644
  	avail_start = round_page(avail_start + ptd_root_table_size);
  
 -	memset((char *)phystokv(pmap_struct_start), 0, avail_start - pmap_struct_start);
-+	cepheus_early_mark(8, "pdb 0114: pre clear pp_attr");
-+	memset((char *)pp_attr_table, 0, pp_attr_table_size);
-+	cepheus_early_mark(8, "pdb 0114: post clear pp_attr");
-+	cepheus_early_mark(8, "pdb 0114: pre clear io_attr");
-+	memset((char *)io_attr_table, 0, io_attr_table_size);
-+	cepheus_early_mark(8, "pdb 0114: post clear io_attr");
-+	cepheus_early_mark(8, "pdb 0114: pre clear pv_head");
-+	memset((char *)pv_head_table, 0, pv_head_size);
-+	cepheus_early_mark(8, "pdb 0114: post clear pv_head");
-+	cepheus_early_mark(8, "pdb 0114: pre clear ptd_root");
-+	memset((char *)ptd_root_table, 0, ptd_root_table_size);
-+	cepheus_early_mark(8, "pdb 0114: post clear ptd_root");
++	cepheus_early_mark(8, "pdb 0115: pre clear1p pp_attr");
++	memset((char *)pp_attr_table, 0, PAGE_SIZE);
++	cepheus_early_mark(8, "pdb 0115: post clear1p pp_attr");
++	cepheus_early_mark(8, "pdb 0115: pre clear1p io_attr");
++	memset((char *)io_attr_table, 0, PAGE_SIZE);
++	cepheus_early_mark(8, "pdb 0115: post clear1p io_attr");
++	cepheus_early_mark(8, "pdb 0115: pre clear1p pv_head");
++	memset((char *)pv_head_table, 0, PAGE_SIZE);
++	cepheus_early_mark(8, "pdb 0115: post clear1p pv_head");
++	cepheus_early_mark(8, "pdb 0115: pre clear1p ptd_root");
++	memset((char *)ptd_root_table, 0, PAGE_SIZE);
++	cepheus_early_mark(8, "pdb 0115: post clear1p ptd_root");
  
  	/* This function assumes that ptd_root_table has been zeroed out already. */
 +	cepheus_early_mark(8, "pdb 0113: pre ptd_bootstrap");

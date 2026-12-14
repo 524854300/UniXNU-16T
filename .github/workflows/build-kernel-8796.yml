@@ -217,10 +217,14 @@ jobs:
         #             v2 (0113 photo 2f85cd6b): all marks paired through ptd_root
         #             phystokv but "pre memset" was LAST with no "post memset" ->
         #             fault is INSIDE the single big memset at pmap_data.c:696.
-        #             v2 REPLACES that one memset with per-table clears
-        #             (pp_attr/io_attr/pv_head/ptd_root, each on its own valid
-        #             pointer+size) + pre/post marks ("pdb 0114:"). OLD side is
-        #             still the single Apple memset line -> CI apply stays stable.
+        #             v2 per-table full-size clears still fault at the FIRST table
+        #             (0114 photo ac581b93: "pre clear pp_attr" last, no post):
+        #             big & per-table clears share the SAME start VA, so it is NOT
+        #             an alignment hole; phystokv is pure arithmetic (marks do not
+        #             prove mapping). v3 limits each table clear to ONE PAGE
+        #             ("pdb 0115:") to split length-vs-start-VA: 1 page passes =>
+        #             old length too big; 1 page faults => start VA unmapped.
+        #             OLD side still the single Apple memset line -> CI apply stable.
         #             Baseline = Apple tag xnu-8796.141.3 pmap_data.c (no patch in
         #             the set touches this file -> CI source is pristine tag).
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
