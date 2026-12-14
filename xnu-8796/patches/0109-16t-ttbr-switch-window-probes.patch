@@ -2,18 +2,19 @@ diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
 index 0000000..1111111 100644
 --- a/osfmk/arm64/arm_vm_init.c
 +++ b/osfmk/arm64/arm_vm_init.c
-@@ -2242,8 +2242,15 @@
+@@ -2242,8 +2242,17 @@
  	invalid_tte[0] = boot_tte[0];
  	cepheus_early_mark(8, "vm 108: fb L1[0] copied, switch TTBR0");
--	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
++	/* 16T 0109v6 (supersedes v5): v5 skipped BOTH switch+flush, reached
++	 * stage12 pmap_bootstrap but PANICed at compact_ld.c:172 arr[old]==NULL
++	 * because XNU ran pmap_bootstrap with TTBR0 still on the bootstrap table.
++	 * v6 RESTORES the TTBR0 switch (XNU assumption) but KEEPS flush skipped
++	 * (flush = the silent-reset line proven by v4/v2/0107). */
++	cepheus_early_mark(8, "vm w1: pre set_mmu_ttb(restored)");
+ 	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
 -
 -	flush_mmu_tlb();
-+	/* 16T 0109v5 (supersedes v4): v4 proved w1/w2 print (TTBR0 kept, fb
-+	 * visible) but w3/w4 never do; 0107 also resets with TTBR0 kept. So the
-+	 * reset line is flush_mmu_tlb(), not the TTBR switch. Skip BOTH. */
-+	cepheus_early_mark(8, "vm w1: pre set_mmu_ttb(skipped)");
-+	/* set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK); */
-+	cepheus_early_mark(8, "vm w2: post set_mmu_ttb(skipped)");
++	cepheus_early_mark(8, "vm w2: post set_mmu_ttb(restored)");
 +
 +	/* flush_mmu_tlb(); */
 +	cepheus_early_mark(8, "vm w3: post flush(skipped)");

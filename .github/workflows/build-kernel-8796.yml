@@ -177,15 +177,17 @@ jobs:
         #             around set_mmu_ttb/flush_mmu_tlb/kva_active/phystokv pin the
         #             exact faulting line before stage10 (stage10/12/14 display:
         #             0012 raised mark limit to >20 with 2-digit printing).
-        # 0109v5 16T: v4 photo (fb6866d2) proved w1/w2(skipped) print with TTBR0
-        #             KEPT (fb visible) but w3/w4 never do; reset right after
-        #             w2 => the reset line is flush_mmu_tlb(), NOT the TTBR switch.
-        #             v5 skips BOTH set_mmu_ttb and flush_mmu_tlb; w3 label becomes
-        #             "post flush(skipped)" to tell v4/v5 apart on the photo.
+        # 0109v6 16T: v5 photo (04cd7ac0) FIRST reached stage10 + stage12
+        #             pmap_bootstrap (skip BOTH switch+flush), then PANICed at
+        #             compact_ld.c:172 "arr[old] == NULL" because XNU ran
+        #             pmap_bootstrap with TTBR0 still bootstrap. v6 RESTORES the
+        #             TTBR0 switch (XNU assumption) but KEEPS flush_mmu_tlb()
+        #             skipped (flush = silent-reset line from v4/v2/0107).
+        #             fb L1[0] copied above keeps console. Labels w1/w2
+        #             "(restored)", w3 "post flush(skipped)" distinguish v5/v6.
         #             Hunk OLD side stays a strict SUBSET of 0109v2's CI-proven
         #             9 lines (2241..2249, stops at cpu_tte), n=2 context; never
         #             touches the untrusted "invalid_tte = phystokv" line.
-        #             History: 0110 standalone + 0109v3 both failed CI apply.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
