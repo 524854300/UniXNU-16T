@@ -53,7 +53,7 @@ index 0000000..1111111 100644
  
  	/**
  	 * ptd_root_table must start on a page boundary because all of the math for
-@@ -690,16 +700,24 @@ pmap_data_bootstrap(void)
+@@ -690,16 +700,33 @@ pmap_data_bootstrap(void)
  	 */
  	avail_start = round_page(avail_start + pv_head_size);
  
@@ -62,9 +62,19 @@ index 0000000..1111111 100644
 +	cepheus_early_mark(8, "pdb 0113: post ptd_root phystokv");
  	avail_start = round_page(avail_start + ptd_root_table_size);
  
-+	cepheus_early_mark(8, "pdb 0113: pre memset");
- 	memset((char *)phystokv(pmap_struct_start), 0, avail_start - pmap_struct_start);
-+	cepheus_early_mark(8, "pdb 0113: post memset");
+-	memset((char *)phystokv(pmap_struct_start), 0, avail_start - pmap_struct_start);
++	cepheus_early_mark(8, "pdb 0114: pre clear pp_attr");
++	memset((char *)pp_attr_table, 0, pp_attr_table_size);
++	cepheus_early_mark(8, "pdb 0114: post clear pp_attr");
++	cepheus_early_mark(8, "pdb 0114: pre clear io_attr");
++	memset((char *)io_attr_table, 0, io_attr_table_size);
++	cepheus_early_mark(8, "pdb 0114: post clear io_attr");
++	cepheus_early_mark(8, "pdb 0114: pre clear pv_head");
++	memset((char *)pv_head_table, 0, pv_head_size);
++	cepheus_early_mark(8, "pdb 0114: post clear pv_head");
++	cepheus_early_mark(8, "pdb 0114: pre clear ptd_root");
++	memset((char *)ptd_root_table, 0, ptd_root_table_size);
++	cepheus_early_mark(8, "pdb 0114: post clear ptd_root");
  
  	/* This function assumes that ptd_root_table has been zeroed out already. */
 +	cepheus_early_mark(8, "pdb 0113: pre ptd_bootstrap");
@@ -78,7 +88,7 @@ index 0000000..1111111 100644
  
  #if HAS_GUARDED_IO_FILTER
  	/* Load the I/O filters into io_filter_table and sort them. */
-@@ -736,7 +754,9 @@ pmap_data_bootstrap(void)
+@@ -736,7 +763,9 @@ pmap_data_bootstrap(void)
  	 * general machine-specific per-cpu data on PPL systems so it can be made
  	 * only writable by the PPL.
  	 */

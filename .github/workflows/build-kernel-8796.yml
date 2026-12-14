@@ -214,6 +214,13 @@ jobs:
         #             suspicious node there (DT scans pv_targets/io_rgns, each
         #             phystokv(avail_start) table allocation pp_attr/pv_head/ptd_root,
         #             the big memset, ptd_bootstrap, load_io_rgns, cpu_data_init).
+        #             v2 (0113 photo 2f85cd6b): all marks paired through ptd_root
+        #             phystokv but "pre memset" was LAST with no "post memset" ->
+        #             fault is INSIDE the single big memset at pmap_data.c:696.
+        #             v2 REPLACES that one memset with per-table clears
+        #             (pp_attr/io_attr/pv_head/ptd_root, each on its own valid
+        #             pointer+size) + pre/post marks ("pdb 0114:"). OLD side is
+        #             still the single Apple memset line -> CI apply stays stable.
         #             Baseline = Apple tag xnu-8796.141.3 pmap_data.c (no patch in
         #             the set touches this file -> CI source is pristine tag).
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
