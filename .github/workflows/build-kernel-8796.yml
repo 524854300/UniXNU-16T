@@ -227,9 +227,16 @@ jobs:
         #             (0114 photo ac581b93: "pre clear pp_attr" last, no post):
         #             big & per-table clears share the SAME start VA, so it is NOT
         #             an alignment hole; phystokv is pure arithmetic (marks do not
-        #             prove mapping). v3 limits each table clear to ONE PAGE
-        #             ("pdb 0115:") to split length-vs-start-VA: 1 page passes =>
-        #             old length too big; 1 page faults => start VA unmapped.
+        #             prove mapping). v3 limited each clear to ONE PAGE ("pdb 0115:")
+        #             and it STILL faulted at the first table even with the TTBR0
+        #             switch reverted to bootstrap V=P 1:1 (0116 A/B photo ebab0dc2):
+        #             so the switch/invalid_ttep is NOT the cause, the table VA itself
+        #             is the problem. v4 dumps the actual numbers via an inline hex
+        #             printer built on the global cepheus_early_putc (hex() is static
+        #             and not visible here): pp_attr VA, pmap_struct_start PA,
+        #             avail_start PA, npages, pp_attr_table_size, mem_size. VA-PA
+        #             gives the gVirtBase-gPhysBase offset -> tells if phystokv
+        #             produced a high physmap VA that lacks a mapping.
         #             OLD side still the single Apple memset line -> CI apply stable.
         #             Baseline = Apple tag xnu-8796.141.3 pmap_data.c (no patch in
         #             the set touches this file -> CI source is pristine tag).
