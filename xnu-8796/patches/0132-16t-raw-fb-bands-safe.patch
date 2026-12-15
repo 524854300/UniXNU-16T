@@ -1,0 +1,50 @@
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -710,29 +710,45 @@ pmap_data_bootstrap(void)
+ 
+ 	{ volatile uint32_t *_fb = (volatile uint32_t *)(uintptr_t)0x9c000000u; \
+ 	  for (unsigned _y = 2308; _y < 2340; _y++) \
+ 	    for (unsigned _x = 0; _x < 64; _x++) \
+ 	      _fb[_y * 1080u + _x] = 0xffff0000u; }
++	{ volatile uint32_t *_fb = (volatile uint32_t *)(uintptr_t)0x9c000000u; \
++	  for (unsigned _y = 2308; _y < 2340; _y++) \
++	    for (unsigned _x = 700; _x < 764; _x++) \
++	      _fb[_y * 1080u + _x] = 0xffff0000u; }
+ 	cepheus_early_mark(8, "pdb 0118: ptd_root -> LOW VA");
+ 	pt_desc_t *ptd_root_table = (pt_desc_t *)(uintptr_t)avail_start;
++	{ volatile uint32_t *_fb = (volatile uint32_t *)(uintptr_t)0x9c000000u; \
++	  for (unsigned _y = 2308; _y < 2340; _y++) \
++	    for (unsigned _x = 760; _x < 824; _x++) \
++	      _fb[_y * 1080u + _x] = 0xff00ff00u; }
+ 	{ volatile uint32_t *_fb = (volatile uint32_t *)(uintptr_t)0x9c000000u; \
+ 	  for (unsigned _y = 2308; _y < 2340; _y++) \
+ 	    for (unsigned _x = 128; _x < 192; _x++) \
+ 	      _fb[_y * 1080u + _x] = 0xff00ff00u; }
+ 	{ const char *_t130 = " T130A:assign"; while (*_t130) cepheus_early_putc(*_t130++); }
+ 	{ const char *_t130 = " T130B:between"; while (*_t130) cepheus_early_putc(*_t130++); }
+ 	avail_start = round_page(avail_start + ptd_root_table_size);
++	{ volatile uint32_t *_fb = (volatile uint32_t *)(uintptr_t)0x9c000000u; \
++	  for (unsigned _y = 2308; _y < 2340; _y++) \
++	    for (unsigned _x = 820; _x < 884; _x++) \
++	      _fb[_y * 1080u + _x] = 0xff0000ffu; }
+ 	{ volatile uint32_t *_fb = (volatile uint32_t *)(uintptr_t)0x9c000000u; \
+ 	  for (unsigned _y = 2308; _y < 2340; _y++) \
+ 	    for (unsigned _x = 256; _x < 320; _x++) \
+ 	      _fb[_y * 1080u + _x] = 0xff0000ffu; }
+ 	{ const char *_t130 = " T130C:postrndpg"; while (*_t130) cepheus_early_putc(*_t130++); }
+ 
+ 	{ volatile uint32_t *_fb = (volatile uint32_t *)(uintptr_t)0x9c000000u; \
+ 	  for (unsigned _y = 2308; _y < 2340; _y++) \
+ 	    for (unsigned _x = 384; _x < 448; _x++) \
+ 	      _fb[_y * 1080u + _x] = 0xffffffffu; }
++	{ volatile uint32_t *_fb = (volatile uint32_t *)(uintptr_t)0x9c000000u; \
++	  for (unsigned _y = 2308; _y < 2340; _y++) \
++	    for (unsigned _x = 880; _x < 944; _x++) \
++	      _fb[_y * 1080u + _x] = 0xffffffffu; }
+ 	cepheus_early_mark(0, "pdb 0128: pre ppattr hex");
+ 	cepheus_early_mark(8, "pdb 0118: ppattr VA=0x");
+ 	pdb0118_hex((uintptr_t)pp_attr_table);
+ 	cepheus_early_putc('\n');
+ 	cepheus_early_mark(8, "pdb 0118: pstart PA=0x");

@@ -406,6 +406,18 @@ jobs:
         #             clear_row/early_row on relocated physmap; RED only -> fault
         #             in the mark itself; none -> fault before it.
         #             CI-real pmap_data.c (Apple+...+0130), git apply OK.
+        # 0132   16T: 0131 photo 40ca5ceb: PASS 2 bottom band stayed firmware
+        #             green bar (R=0/MAGENTA=0, no red/blue/white). 0131's bands
+        #             at x=0/128/256/384 sat EXACTLY in the paint band (y2308..
+        #             2340) and were re-painted green by each mark(stage*64..+64)
+        #             on PASS 2 -- so the experiment was inconclusive, NOT proof
+        #             of a CPU fault. Key fact: PASS 2 mark paint IS active, so
+        #             the CPU does keep executing marks. 0132 adds 4 bands at
+        #             x=700/760/820/880 (past every stage<=8 paint x<=576, still
+        #             in the y2308..2340 band) so they cannot be overwritten:
+        #             RED before mark, GREEN after assign, BLUE after round_page,
+        #             WHITE before pre-ppattr. Now the colors truly tell how far
+        #             PASS 2 got. Zero logic/data change. git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -458,7 +470,8 @@ jobs:
             0128-16t-pdb-stage0-probes \
             0129-16t-pdb-puretext-probes \
             0130-16t-nonl-text-probes \
-            0131-16t-raw-fb-bands
+            0131-16t-raw-fb-bands \
+            0132-16t-raw-fb-bands-safe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
