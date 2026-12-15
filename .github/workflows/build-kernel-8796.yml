@@ -418,6 +418,19 @@ jobs:
         #             RED before mark, GREEN after assign, BLUE after round_page,
         #             WHITE before pre-ppattr. Now the colors truly tell how far
         #             PASS 2 got. Zero logic/data change. git apply OK.
+        # 0133   16T: 0132 photo 3fa782e9: STILL no red/blue/white anywhere
+        #             (PURE RED=0, PURE BLUE=0 full-screen) even though the
+        #             ptd_root LOW VA mark label IS visible. ROOT CAUSE found in
+        #             source: 0131/0132 raw stores hard-coded 0x9c000000 (DT
+        #             default) but the real splash FB is boot_args Video PA --
+        #             0012 comment: "boot_args Video = 0x90000000, not the DT's
+        #             0x9c000000"; cepheus_early_video() sets early_fb=base, and
+        #             text markers use EARLY_PTR=early_fb so they show, while our
+        #             raw writes to 0x9c000000 went to the wrong surface. 0133
+        #             replaces all 8 FB bases with cepheus_early_fb_phys() (decl
+        #             in arm64/cepheus_early.h, already included by pmap_data.c).
+        #             Now colors land on the real FB: 4 visible -> PASS 2 runs
+        #             through; none -> CPU truly halted before the mark. git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -471,7 +484,8 @@ jobs:
             0129-16t-pdb-puretext-probes \
             0130-16t-nonl-text-probes \
             0131-16t-raw-fb-bands \
-            0132-16t-raw-fb-bands-safe
+            0132-16t-raw-fb-bands-safe \
+            0133-16t-raw-bands-real-fb
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
