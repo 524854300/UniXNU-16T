@@ -390,6 +390,22 @@ jobs:
         #             the '\n'/clear_row after the label -> fix clear_row in 0131.
         #             No T130 at all -> CPU faults at/before ptd_root mark.
         #             CI-real pmap_data.c (Apple+...+0129), git apply OK.
+        # 0131   16T: 0130 photo e22793e1: PASS 1 shows T130A/B/C in order,
+        #             PASS 2 STILL stops exactly at mark(8,"ptd_root -> LOW VA")
+        #             (stage8 label visible) with NO T130 after it. Root cause of
+        #             the long stall: cepheus_early_mark() has `if (stage>8) return`
+        #             -- 0126's stage15 probes were swallowed by this gate, not
+        #             a paint fault. And 0129/0130 only changed text AFTER the
+        #             mark whose trailing putc('\n')->clear_row() is the real
+        #             last executed action. 0131 writes 4 RAW color bands straight
+        #             into the VA=PA framebuffer bottom band (bypassing all
+        #             cepheus_early state: disable gate, cursor, paint, clear_row):
+        #             RED before mark, GREEN after assign, BLUE after round_page,
+        #             WHITE before pre-ppattr. Zero logic/data change. Photo:
+        #             all 4 -> CPU runs, fault is cepheus text state -> 0132 fix
+        #             clear_row/early_row on relocated physmap; RED only -> fault
+        #             in the mark itself; none -> fault before it.
+        #             CI-real pmap_data.c (Apple+...+0130), git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -441,7 +457,8 @@ jobs:
             0127-16t-stage8-probe-downgrade \
             0128-16t-pdb-stage0-probes \
             0129-16t-pdb-puretext-probes \
-            0130-16t-nonl-text-probes
+            0130-16t-nonl-text-probes \
+            0131-16t-raw-fb-bands
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
