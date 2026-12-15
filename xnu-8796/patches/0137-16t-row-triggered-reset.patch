@@ -1,0 +1,70 @@
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -580,15 +580,6 @@ void pmap_load_io_filters(void);
+ void
+ pmap_data_bootstrap(void)
+ {
+-	/* 0136: pass 2 re-entry resets the console cursor so its trace stays
+-	 * in-bounds (pass 1 left it at row 67/68, the bottom text row). */
+-	{
+-		static unsigned int pdb_pass;
+-		if (pdb_pass++ == 1) {
+-			cepheus_early_reset_cursor();
+-			cepheus_early_mark(9, "0136 pass2 cursor reset");
+-		}
+-	}
+ 	cepheus_early_mark(8, "pdb 0118: entry");
+ 	/**
+ 	 * Set ptd_per_page to the maximum number of (pt_desc_t + ptd_info_t) we can
+@@ -718,6 +709,12 @@ pmap_data_bootstrap(void)
+ 	avail_start = round_page(avail_start + pv_head_size);
+ 
+ 	cepheus_early_status_dump();
++	/* 0137: trigger on the OBSERVED bottom row, not on an inferred call count. */
++	if (cepheus_early_current_row() >= 64u) {
++		cepheus_early_reset_cursor();
++		cepheus_early_status_dump();
++		cepheus_early_mark(9, "0137 row-trigger reset");
++	}
+ 	cepheus_early_mark(8, "pdb 0118: ptd_root -> LOW VA");
+ 	pt_desc_t *ptd_root_table = (pt_desc_t *)(uintptr_t)avail_start;
+ 	avail_start = round_page(avail_start + ptd_root_table_size);
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -407,6 +407,12 @@ cepheus_early_reset_cursor(void)
+ 	cepheus_early_clear_row();
+ }
+ 
++unsigned int
++cepheus_early_current_row(void)
++{
++	return early_row;
++}
++
+ uintptr_t
+ cepheus_early_fb_phys(void)
+ {
+diff --git a/osfmk/arm64/cepheus_early.h b/osfmk/arm64/cepheus_early.h
+index 0000000..1111111 100644
+--- a/osfmk/arm64/cepheus_early.h
++++ b/osfmk/arm64/cepheus_early.h
+@@ -27,6 +27,7 @@ uint64_t cepheus_early_fb_bytes(void);
+ void cepheus_early_relocate(uintptr_t base);
+ void cepheus_early_status_dump(void);
+ void cepheus_early_reset_cursor(void);
++unsigned int cepheus_early_current_row(void);
+ void cepheus_early_disable(void);
+ #else
+ static inline void cepheus_early_video(uintptr_t base, unsigned int row_bytes,
+@@ -56,6 +57,7 @@ static inline void cepheus_early_relocate(uintptr_t base)
+ }
+ static inline void cepheus_early_status_dump(void) {}
+ static inline void cepheus_early_reset_cursor(void) {}
++static inline unsigned int cepheus_early_current_row(void) { return 0; }
+ static inline void cepheus_early_disable(void) {}
+ #endif
+ 

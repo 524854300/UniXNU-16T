@@ -481,6 +481,16 @@ jobs:
         #             advances; if it still stops there with a small row -> fault
         #             is in code AFTER the mark -> one precise fix next. Zero kernel
         #             logic change. git apply OK.
+        # 0137   16T: 0136 photo 1797338156138 showed the 0136 marker string
+        #             in the binary but NOT on screen, and the status line was
+        #             still row=67/68 col=18/67 (identical to 0135). So the
+        #             inferred static `pdb_pass++ == 1` trigger did not fire
+        #             at the visible stop window. Replace it with an OBSERVED
+        #             row threshold: dump status, then if row>=64 reset the
+        #             cursor right before the ptd_root mark, dump status again
+        #             and print a stage9 marker. Boot advances => cursor wrap
+        #             was causal; still stops with row~2/68 => fault is after
+        #             the mark. No post-reset dump => reset/clear_row faults.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -538,7 +548,8 @@ jobs:
             0133-16t-raw-bands-real-fb \
             0134-16t-raw-bands-cvac-flush \
             0135-16t-status-probe \
-            0136-16t-pass2-cursor-reset
+            0136-16t-pass2-cursor-reset \
+            0137-16t-row-triggered-reset
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
