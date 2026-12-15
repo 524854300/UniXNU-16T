@@ -1,0 +1,68 @@
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -580,6 +580,15 @@ void pmap_load_io_filters(void);
+ void
+ pmap_data_bootstrap(void)
+ {
++	/* 0136: pass 2 re-entry resets the console cursor so its trace stays
++	 * in-bounds (pass 1 left it at row 67/68, the bottom text row). */
++	{
++		static unsigned int pdb_pass;
++		if (pdb_pass++ == 1) {
++			cepheus_early_reset_cursor();
++			cepheus_early_mark(9, "0136 pass2 cursor reset");
++		}
++	}
+ 	cepheus_early_mark(8, "pdb 0118: entry");
+ 	/**
+ 	 * Set ptd_per_page to the maximum number of (pt_desc_t + ptd_info_t) we can
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -390,6 +390,23 @@ cepheus_early_status_dump(void)
+ 	cepheus_early_putc('\n');
+ }
+ 
++/*
++ * 0136: reset the console cursor for the pass-2 re-entry of
++ * pmap_data_bootstrap(). Pass 1 fills ~55 rows; pass 2 then hit row 67/68,
++ * exactly the bottom text row. Restarting pass 2 from row 0 keeps its output
++ * in-bounds and gives a clean, readable trace.
++ */
++void
++cepheus_early_reset_cursor(void)
++{
++	if (early_disabled) {
++		return;
++	}
++	early_row = 0;
++	early_col = 0;
++	cepheus_early_clear_row();
++}
++
+ uintptr_t
+ cepheus_early_fb_phys(void)
+ {
+diff --git a/osfmk/arm64/cepheus_early.h b/osfmk/arm64/cepheus_early.h
+index 0000000..1111111 100644
+--- a/osfmk/arm64/cepheus_early.h
++++ b/osfmk/arm64/cepheus_early.h
+@@ -26,6 +26,7 @@ uintptr_t cepheus_early_fb_phys(void);
+ uint64_t cepheus_early_fb_bytes(void);
+ void cepheus_early_relocate(uintptr_t base);
+ void cepheus_early_status_dump(void);
++void cepheus_early_reset_cursor(void);
+ void cepheus_early_disable(void);
+ #else
+ static inline void cepheus_early_video(uintptr_t base, unsigned int row_bytes,
+@@ -54,6 +55,7 @@ static inline void cepheus_early_relocate(uintptr_t base)
+ 	(void)base;
+ }
+ static inline void cepheus_early_status_dump(void) {}
++static inline void cepheus_early_reset_cursor(void) {}
+ static inline void cepheus_early_disable(void) {}
+ #endif
+ 

@@ -465,6 +465,22 @@ jobs:
         #             Next photo tells us EXACTLY why pass 2 stops (disabled? row
         #             at boundary? fb abnormal?) -> one precise fix, no gambling.
         #             git apply OK.
+        # 0136   16T: 0135 photo 1797334428471 status line was DECISIVE:
+        #             `ST row=67/68 col=18/67 w=1080 h=2232 rb=4320 fb=0x9c000000`
+        #             -> console NOT disabled, FB params all bootargs-correct,
+        #             FB addr 0x9c000000 is the real one (overturns the old
+        #             'real FB=0x90000000' theory from 0132; bands were invisible
+        #             because y=2308..2340 exceeded h=2232, written off-screen).
+        #             The ONLY anomaly = early_row 67/68, exactly the last text
+        #             row (early_rows=(2232-32)/32=68). Pass2 re-entry accumulated
+        #             ~67 rows and hit the text-area bottom edge. 0136 resets the
+        #             console cursor at the 2nd entry of pmap_data_bootstrap()
+        #             (static pass counter) so pass2 restarts from row 0, and keeps
+        #             the status dump. DETERMINISTIC either way: if pass2 runs past
+        #             ptd_root -> cursor-hit-bottom was the root cause -> boot
+        #             advances; if it still stops there with a small row -> fault
+        #             is in code AFTER the mark -> one precise fix next. Zero kernel
+        #             logic change. git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -521,7 +537,8 @@ jobs:
             0132-16t-raw-fb-bands-safe \
             0133-16t-raw-bands-real-fb \
             0134-16t-raw-bands-cvac-flush \
-            0135-16t-status-probe
+            0135-16t-status-probe \
+            0136-16t-pass2-cursor-reset
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
