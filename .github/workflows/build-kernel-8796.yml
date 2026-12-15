@@ -349,6 +349,21 @@ jobs:
         #             now prints pdb 0127 marks, halt = stage-15 paint; if it
         #             still stops at ptd_root, the fault is real. CI-real
         #             pmap_data.c (Apple+0113+0126), git apply OK.
+        # 0128   16T: 0127 photos 14eac9e8 / 7deaaf16 (16min apart, identical).
+        #             PASS 2 NOW emits `pdb 0127: post ptd_root assign` (stage
+        #             8) -> proves the 0126 halt was stage-15 paint write, NOT
+        #             pmap_data logic. But it STOPS there: next stage-8 mark
+        #             `post round_page` never appears, though only pure
+        #             arithmetic `avail_start = round_page(...)` separates
+        #             them. Every other PASS-2 mark is `CEPHEUS EARLY 0`
+        #             (stage 0), continuous/healthy. 0128 lowers the 7 marks
+        #             8->0 (stage 0 proven reliable post-switch) and inserts
+        #             a stage-0 `pdb 0128: between` mark before the round_page
+        #             line. ZERO behaviour change. Photo pins fault: reaches
+        #             between then stops -> fault at/after round_page; stops
+        #             at post ptd_root assign -> fault in that mark's paint;
+        #             walks past post round_page -> stage-8 paint was culprit.
+        #             CI-real pmap_data.c (Apple+0113+0126+0127), git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -397,7 +412,8 @@ jobs:
             0124-16t-io-alloc-lowva \
             0125-16t-init-pte-static-va \
             0126-16t-pdb-dense-probes \
-            0127-16t-stage8-probe-downgrade
+            0127-16t-stage8-probe-downgrade \
+            0128-16t-pdb-stage0-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
