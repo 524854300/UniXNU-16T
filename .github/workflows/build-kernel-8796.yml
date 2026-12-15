@@ -446,6 +446,25 @@ jobs:
         #             change. Now bands finally visible: all 4 -> PASS 2 runs
         #             through, stop is pure text/clear_row; none -> CPU truly
         #             halted before mark. git apply OK.
+        # 0135   16T: DETERMINISTIC info build (not a gamble). 0134 photo
+        #             1797329241075: bands STILL invisible even with cvac; high-
+        #             zoom confirms the stop mark is stage 8 (JPEG made 8 look
+        #             like 0). FULL pass chain recovered from photo: pass 1 runs
+        #             pmap_data_bootstrap to completion (pmap_bootstrap DONE stage
+        #             13 visible), I/O page tables + TTBR switch, then a SECOND
+        #             entry at "calling pmap_bootstrap" (stage12) that stops at
+        #             "ptd_root -> LOW VA". Raw color-band path is a dead end:
+        #             4 versions (0131-0134) each exposed a new hardcoded trap
+        #             (addr/safe-zone/realFB/cvac) while true stride/width/height
+        #             are bootargs-derived. 0135 REMOVES all 8 bands + PDB_RAW_FLUSH
+        #             macro + T130 text probes (zero kernel-logic change; keeps
+        #             ptd_root_table assign + round_page + all marks), and ADDS
+        #             cepheus_early_status_dump() flushed over the PROVEN text path
+        #             (putc/string/hex/dec all dc cvac) right before the stop mark,
+        #             printing disabled/row/rows/col/cols/width/height/row_bytes/fb.
+        #             Next photo tells us EXACTLY why pass 2 stops (disabled? row
+        #             at boundary? fb abnormal?) -> one precise fix, no gambling.
+        #             git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -501,7 +520,8 @@ jobs:
             0131-16t-raw-fb-bands \
             0132-16t-raw-fb-bands-safe \
             0133-16t-raw-bands-real-fb \
-            0134-16t-raw-bands-cvac-flush
+            0134-16t-raw-bands-cvac-flush \
+            0135-16t-status-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
