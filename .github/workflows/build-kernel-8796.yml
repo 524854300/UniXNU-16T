@@ -375,6 +375,21 @@ jobs:
         #             cvac on band/twin is culprit; neither TXT shows ->
         #             disable() or putc/clear_row fault on post-switch FB alias.
         #             CI-real pmap_data.c (Apple+...+0128), git apply OK.
+        # 0130   16T: 0129 photo 9b360532: PASS 1 prints TXT 0129 between/
+        #             post rndpg (pure-text path OK). PASS 2 STILL stops at
+        #             `pdb 0128: post ptd_root assign` (label visible), the
+        #             pure-text between never shows. cepheus_early_mark ends
+        #             with putc('\n') -> clear_row() (whole fb row + dc cvac);
+        #             0129 text STARTED with '\n' too. NEW hypothesis: the
+        #             newline/clear_row path faults on pass 2 (early_row vs
+        #             runtime early_rows after relocate, or fb alias cache
+        #             maintenance). 0130 replaces all 3 lines in the halt
+        #             window with putc-only strings with NO '\n' (T130A/B/C),
+        #             zero logic/data change, so no clear_row is executed.
+        #             Photo: any T130 text appears -> putc path alive, fault is
+        #             the '\n'/clear_row after the label -> fix clear_row in 0131.
+        #             No T130 at all -> CPU faults at/before ptd_root mark.
+        #             CI-real pmap_data.c (Apple+...+0129), git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -425,7 +440,8 @@ jobs:
             0126-16t-pdb-dense-probes \
             0127-16t-stage8-probe-downgrade \
             0128-16t-pdb-stage0-probes \
-            0129-16t-pdb-puretext-probes
+            0129-16t-pdb-puretext-probes \
+            0130-16t-nonl-text-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
