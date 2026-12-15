@@ -431,6 +431,21 @@ jobs:
         #             in arm64/cepheus_early.h, already included by pmap_data.c).
         #             Now colors land on the real FB: 4 visible -> PASS 2 runs
         #             through; none -> CPU truly halted before the mark. git apply OK.
+        # 0134   16T: 0133 photo 1797324742882: STILL no red/blue/white anywhere
+        #             even with the real FB address, and the ptd_root LOW VA mark
+        #             (which sits AFTER the x=700 red band) IS visible -> the band
+        #             code DID run. ROOT CAUSE found in 0012 source: the splash FB
+        #             is V=P write-back cacheable; every text marker calls
+        #             cepheus_early_sync() -> `dc cvac` + `dsb sy` to clean to PoC,
+        #             but our 0131/0132/0133 RAW stores had NO cache clean, so the
+        #             pixels stayed in the CPU D-cache and the display controller
+        #             kept scanning stale DRAM -> bands NEVER visible regardless
+        #             of address. 0134 adds an inlined dc cvac/dsb sy over each
+        #             band's cache lines right after the write loop (mirrors 0012;
+        #             cepheus_early_sync is static/not exported). ZERO logic/data
+        #             change. Now bands finally visible: all 4 -> PASS 2 runs
+        #             through, stop is pure text/clear_row; none -> CPU truly
+        #             halted before mark. git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -485,7 +500,8 @@ jobs:
             0130-16t-nonl-text-probes \
             0131-16t-raw-fb-bands \
             0132-16t-raw-fb-bands-safe \
-            0133-16t-raw-bands-real-fb
+            0133-16t-raw-bands-real-fb \
+            0134-16t-raw-bands-cvac-flush
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
