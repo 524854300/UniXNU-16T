@@ -501,6 +501,15 @@ jobs:
         #             0138 clamps the cursor at the last row and skips the
         #             wrap+clear_row(0). If marks now continue => wrap was the
         #             root cause; if still stuck => fault is after status_dump.
+        # 0139   16T: 0138 second photo 1797345464209 is static at the much
+        #             earlier `io 0125: init_pte staticVA=0x...` line, so the
+        #             global putc clamp from 0138 is rejected. Restore original
+        #             wrap/clear, and instead park the cursor at row 60 (already
+        #             proven mapped/visible in pass 1) immediately before the
+        #             status dump in pmap_data_bootstrap. This avoids row 67 ->
+        #             row 0 wrap without changing console behavior elsewhere.
+        #             Marks past ptd_root => wrap was causal; still stuck after
+        #             status => fault elsewhere after status_dump.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -560,7 +569,8 @@ jobs:
             0135-16t-status-probe \
             0136-16t-pass2-cursor-reset \
             0137-16t-row-triggered-reset \
-            0138-16t-no-wrap-clear
+            0138-16t-no-wrap-clear \
+            0139-16t-park-cursor-row60
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
