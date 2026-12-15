@@ -1,0 +1,40 @@
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -709,12 +709,6 @@ pmap_data_bootstrap(void)
+ 	avail_start = round_page(avail_start + pv_head_size);
+ 
+ 	cepheus_early_status_dump();
+-	/* 0137: trigger on the OBSERVED bottom row, not on an inferred call count. */
+-	if (cepheus_early_current_row() >= 64u) {
+-		cepheus_early_reset_cursor();
+-		cepheus_early_status_dump();
+-		cepheus_early_mark(9, "0137 row-trigger reset");
+-	}
+ 	cepheus_early_mark(8, "pdb 0118: ptd_root -> LOW VA");
+ 	pt_desc_t *ptd_root_table = (pt_desc_t *)(uintptr_t)avail_start;
+ 	avail_start = round_page(avail_start + ptd_root_table_size);
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -117,8 +117,16 @@ cepheus_early_putc(char c)
+ 	}
+ 	if (c == '\n' || early_col == early_cols) {
+ 		early_col = 0;
+-		early_row = (early_row + 1) % early_rows;
+-		cepheus_early_clear_row();
++		/*
++		 * 0138: never wrap from the last text row to row 0. On pass 2 the
++		 * status dump fills row 67/68; its trailing newline used to wrap to
++		 * row 0 and clear_row() there, and output died immediately after.
++		 * Clamping keeps every later mark on an already-proven row.
++		 */
++		if (early_row + 1u < early_rows) {
++			early_row++;
++			cepheus_early_clear_row();
++		}
+ 		if (c == '\n') {
+ 			return;
+ 		}

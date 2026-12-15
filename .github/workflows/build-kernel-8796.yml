@@ -491,6 +491,16 @@ jobs:
         #             and print a stage9 marker. Boot advances => cursor wrap
         #             was causal; still stops with row~2/68 => fault is after
         #             the mark. No post-reset dump => reset/clear_row faults.
+        # 0138   16T: 0137 photo 1797340477105 is DECISIVE: bottom line is
+        #             the status dump itself (`ST row=67/68`), with neither
+        #             `0137 row-trigger reset` nor `ptd_root -> LOW VA`.
+        #             status_dump() ends with putc('\n'); at row 67/68 that
+        #             wraps early_row to 0 and calls clear_row(0), and output
+        #             dies there. Earlier "stopped at ptd_root" readings were
+        #             wrong because status_dump is inserted BEFORE that mark.
+        #             0138 clamps the cursor at the last row and skips the
+        #             wrap+clear_row(0). If marks now continue => wrap was the
+        #             root cause; if still stuck => fault is after status_dump.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -549,7 +559,8 @@ jobs:
             0134-16t-raw-bands-cvac-flush \
             0135-16t-status-probe \
             0136-16t-pass2-cursor-reset \
-            0137-16t-row-triggered-reset
+            0137-16t-row-triggered-reset \
+            0138-16t-no-wrap-clear
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
