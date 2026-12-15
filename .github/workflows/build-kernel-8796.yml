@@ -510,6 +510,13 @@ jobs:
         #             row 0 wrap without changing console behavior elsewhere.
         #             Marks past ptd_root => wrap was causal; still stuck after
         #             status => fault elsewhere after status_dump.
+        # 0140   16T: 0139 photo proves `cursor parked row60` works and marks
+        #             advance past ptd_root to `pstart PA=0x...`, so the row-67
+        #             wrap/clear_row(0) was causal. But row 60 left only ~8 text
+        #             rows and re-hit the wrap. Park on row 0 for the full
+        #             68-row budget; single-constant change, no putc/global
+        #             change (no 0138-style regression). Any later stop now
+        #             lands on an explicit mark => real fault, not a wrap.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -570,7 +577,8 @@ jobs:
             0136-16t-pass2-cursor-reset \
             0137-16t-row-triggered-reset \
             0138-16t-no-wrap-clear \
-            0139-16t-park-cursor-row60
+            0139-16t-park-cursor-row60 \
+            0140-16t-park-cursor-row0
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
