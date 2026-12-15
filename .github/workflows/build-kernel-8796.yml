@@ -364,6 +364,17 @@ jobs:
         #             at post ptd_root assign -> fault in that mark's paint;
         #             walks past post round_page -> stage-8 paint was culprit.
         #             CI-real pmap_data.c (Apple+0113+0126+0127), git apply OK.
+        # 0129   16T: 0128 photo 4d7edb41: PASS 2 STOPS at `pdb 0128: post
+        #             ptd_root assign` (stage 0); next `between` (also stage 0,
+        #             identical paint address, zero code between) never shows.
+        #             PASS 1 walks both. Stage/paint address ruled out (both 0),
+        #             round_page ruled out (between is before it). 0129 replaces
+        #             `between` and `post round_page` with PURE TEXT lines
+        #             (cepheus_early_putc only, NO paint/dc cvac on band/twin).
+        #             ZERO behaviour change. Photo: TXT 0129 shows -> paint/dc
+        #             cvac on band/twin is culprit; neither TXT shows ->
+        #             disable() or putc/clear_row fault on post-switch FB alias.
+        #             CI-real pmap_data.c (Apple+...+0128), git apply OK.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -413,7 +424,8 @@ jobs:
             0125-16t-init-pte-static-va \
             0126-16t-pdb-dense-probes \
             0127-16t-stage8-probe-downgrade \
-            0128-16t-pdb-stage0-probes
+            0128-16t-pdb-stage0-probes \
+            0129-16t-pdb-puretext-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

@@ -1,0 +1,20 @@
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -709,13 +709,13 @@ pmap_data_bootstrap(void)
+ 	avail_start = round_page(avail_start + pv_head_size);
+ 
+ 	cepheus_early_mark(8, "pdb 0118: ptd_root -> LOW VA");
+ 	pt_desc_t *ptd_root_table = (pt_desc_t *)(uintptr_t)avail_start;
+ 	cepheus_early_mark(0, "pdb 0128: post ptd_root assign");
+-	cepheus_early_mark(0, "pdb 0128: between");
++	{ const char *_t129 = "\nTXT 0129: between"; while (*_t129) cepheus_early_putc(*_t129++); cepheus_early_putc('\n'); }
+ 	avail_start = round_page(avail_start + ptd_root_table_size);
+-	cepheus_early_mark(0, "pdb 0128: post round_page");
++	{ const char *_t129 = "\nTXT 0129: post rndpg"; while (*_t129) cepheus_early_putc(*_t129++); cepheus_early_putc('\n'); }
+ 
+ 	cepheus_early_mark(0, "pdb 0128: pre ppattr hex");
+ 	cepheus_early_mark(8, "pdb 0118: ppattr VA=0x");
+ 	pdb0118_hex((uintptr_t)pp_attr_table);
+ 	cepheus_early_putc('\n');
