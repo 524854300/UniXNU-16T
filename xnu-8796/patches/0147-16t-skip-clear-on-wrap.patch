@@ -1,0 +1,23 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -118,7 +118,17 @@ cepheus_early_putc(char c)
+ 	if (c == '\n' || early_col == early_cols) {
+ 		early_col = 0;
+ 		early_row = (early_row + 1) % early_rows;
+-		cepheus_early_clear_row();
++		/*
++		 * 0147: pass-2 fault follows the whole-row clear on the relocated
++		 * framebuffer. Every observed stop (0144 pre data_boot, 0145 pb
++		 * entry, 0146 last-row pre pdboot) is exactly a clear_row on row 0
++		 * through the physmap cacheable alias after TTBR0 off. Skip only
++		 * that row-0 clear; single-cell glyph writes (proven fine in pass
++		 * 2) overwrite row 0 in place, so output stays legible.
++		 */
++		if (early_row != 0u) {
++			cepheus_early_clear_row();
++		}
+ 		if (c == '\n') {
+ 			return;
+ 		}

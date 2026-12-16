@@ -553,6 +553,10 @@ jobs:
         #             in pass 2 (after TTBR0 off, framebuffer on physmap alias).
         #             Both resets -> plain marks; no clear_row. Walk past pb
         #             entry/pre data_boot to confirm clear_row is the fault.
+        # 0147   16T: skip clear_row() on putc wrap to row 0. All observed
+        #             pass-2 stops (0144/0145/0146) are exactly a row-0 clear
+        #             through the physmap alias after TTBR0 off. Skipping that
+        #             clear (glyph writes still overwrite row 0) avoids the fault.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -620,7 +624,8 @@ jobs:
             0143-16t-vm-park-auxkc-probes \
             0144-16t-pmapdb-call-probes \
             0145-16t-pb-entry-park-dense \
-            0146-16t-no-clear-pass2
+            0146-16t-no-clear-pass2 \
+            0147-16t-skip-clear-on-wrap
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
