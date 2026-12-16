@@ -1,0 +1,40 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -225,6 +225,10 @@ static int
+ cepheus_early_keep_text(const char *label)
+ {
+ 	static const char *const keep[] = {
++		"0142 entry park row0",
++		"pdb 0118: entry",
++		"vm a: enter",
++		"vm b: memparams ok",
+ 		"0140 cursor parked row0",
+ 		"0148 H RETURN pmapdb",
+ 		"pb 0112: post data_boot",
+@@ -396,9 +400,11 @@ cepheus_early_boot_dump(const volatile void *p, const char *tag)
+ {
+ 	unsigned int i;
+ 
+-	/* 0150: drop the 18-line boot-args dump so the ring buffer survives pass-2. */
+-	return;
+-
++	/*
++	 * 0151: restore the one-line header as the earliest kernel-entry anchor
++	 * (start.s calls this before arm_init). The 18-line quadword dump stays
++	 * skipped so pass-1 + pass-2 still fit the 68-row ring buffer.
++	 */
+ 	if (cepheus_fb_base == 0 || cepheus_fb_row_bytes == 0) {
+ 		return;
+ 	}
+@@ -407,6 +413,9 @@ cepheus_early_boot_dump(const volatile void *p, const char *tag)
+ 	cepheus_early_string(" @0x");
+ 	cepheus_early_hex((uintptr_t)p);
+ 	cepheus_early_putc('\n');
++	if (1) {
++		return;
++	}
+ 	for (i = 0; i < 0x11; i++) {
+ 		cepheus_early_string("a[0x");
+ 		cepheus_early_hex_digits(i, 2);

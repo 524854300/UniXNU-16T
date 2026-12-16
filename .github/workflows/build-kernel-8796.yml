@@ -569,6 +569,11 @@ jobs:
         #             drop the 18-line boot-args dump. Pass-1 + pass-2 now fit
         #             inside the 68-row ring buffer, so the last visible row is
         #             a real checkpoint again. Also revert the inert 0149 silence.
+        # 0151   16T: restore the shallow early-console anchors 0150
+        #             over-pruned. Bring back a one-line boot_dump header
+        #             (kernel-entry proof) while skipping the 18-line dump,
+        #             and whitelist the earliest arm_vm_init / pmap_data_bootstrap
+        #             labels. Keep all 0148 A-H. Text stays ~30 lines/pass.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -640,7 +645,8 @@ jobs:
             0147-16t-skip-clear-on-wrap \
             0148-16t-unique-stage-probes \
             0149-16t-silence-after-relocate \
-            0150-16t-slim-marks
+            0150-16t-slim-marks \
+            0151-16t-early-anchor-restore
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
