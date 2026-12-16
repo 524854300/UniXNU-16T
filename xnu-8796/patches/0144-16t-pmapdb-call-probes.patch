@@ -1,0 +1,16 @@
+diff --git a/osfmk/arm/pmap/pmap.c b/osfmk/arm/pmap/pmap.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -2181,7 +2181,11 @@ pmap_bootstrap(
+ 	 * space for these data structures.
+ 	 */
+ 	cepheus_early_mark(8, "pb 0112: pre data_boot");
++	cepheus_early_reset_cursor_to(0u);
++	cepheus_early_mark(9, "0144 pre dcall row0");
++	cepheus_early_mark(0, "0144 pre dcall");
+ 	pmap_data_bootstrap();
++	cepheus_early_mark(0, "0144 post dcall");
+ 	cepheus_early_mark(8, "pb 0112: post data_boot");
+ 
+ 	/**

@@ -539,6 +539,12 @@ jobs:
         #             property reads immediately after vm x2. Progress past
         #             vm x2 proves a second wrap artifact; otherwise the last
         #             0143 mark pinpoints the real fault.
+        # 0144   16T: corrected photo reading (green bar y~1770): real stop
+        #             is `pb 0112: pre data_boot`, right before the SECOND
+        #             pmap_data_bootstrap() call, screen full -> wrap not
+        #             excluded. Park row0 at pre data_boot and bracket the
+        #             call. Progress past => wrap artifact; stop at pre dcall
+        #             => real fault entering pmap_data_bootstrap on pass 2.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -603,7 +609,8 @@ jobs:
             0140-16t-park-cursor-row0 \
             0141-16t-pdb-attr-window-probes \
             0142-16t-entry-park-pvwindow-probes \
-            0143-16t-vm-park-auxkc-probes
+            0143-16t-vm-park-auxkc-probes \
+            0144-16t-pmapdb-call-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
