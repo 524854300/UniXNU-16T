@@ -565,6 +565,10 @@ jobs:
         #             Decision experiment: pass-2 does no framebuffer writes.
         #             adb up => fault is the pass-2 write path; still hung =>
         #             fault is inside pmap_data_bootstrap(), pivot there.
+        # 0150   16T: slim early-console text to a 26-label whitelist and
+        #             drop the 18-line boot-args dump. Pass-1 + pass-2 now fit
+        #             inside the 68-row ring buffer, so the last visible row is
+        #             a real checkpoint again. Also revert the inert 0149 silence.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -635,7 +639,8 @@ jobs:
             0146-16t-no-clear-pass2 \
             0147-16t-skip-clear-on-wrap \
             0148-16t-unique-stage-probes \
-            0149-16t-silence-after-relocate
+            0149-16t-silence-after-relocate \
+            0150-16t-slim-marks
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

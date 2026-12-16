@@ -1,0 +1,101 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -214,6 +214,60 @@ cepheus_early_paint(unsigned int stage)
+ 	}
+ }
+ 
++/*
++ * 0150 early-console text whitelist. 0149 showed the screen carries output
++ * from several restart passes; with every old probe printing, the 68-row ring
++ * buffer wraps and the bottom row cannot be trusted. Keep the coarse green-bar
++ * paint for every mark, but print only these checkpoints so pass-1 + pass-2
++ * fit in one screen. Exact match: no prefix matching, no dynamic labels.
++ */
++static int
++cepheus_early_keep_text(const char *label)
++{
++	static const char *const keep[] = {
++		"0140 cursor parked row0",
++		"0148 H RETURN pmapdb",
++		"pb 0112: post data_boot",
++		"pb 0112: pmap_bootstrap done",
++		"pmap_bootstrap done",
++		"vm 107: fb outside physmap, KEEP console",
++		"vm 108: fb L1[0] copied, switch TTBR0",
++		"TTBR0 off; TLB flushed",
++		"calling pmap_bootstrap",
++		"pb 0112: entry",
++		"0146 skip entry rst",
++		"0145 pb entry row0",
++		"cid 0111: dirty slot tolerated",
++		"cid 0111: get_locked ok",
++		"0145 pre pdboot",
++		"0148 A pre databoot",
++		"0148 B pre rst",
++		"0148 C skip rst",
++		"0148 D post rst",
++		"0148 E predcallrow0",
++		"0148 F pre dcall",
++		"0148 G CALL pmapdb",
++		"io 0122: post pmap, pre-loop",
++		"early I/O page tables ready",
++		"leaving bootstrap TTBR0",
++		"physmap framebuffer VA live",
++	};
++	unsigned int i;
++
++	for (i = 0; i < (unsigned int)(sizeof(keep) / sizeof(keep[0])); i++) {
++		const char *a = label;
++		const char *b = keep[i];
++		while (*a != '\0' && *a == *b) {
++			a++;
++			b++;
++		}
++		if (*a == '\0' && *b == '\0') {
++			return 1;
++		}
++	}
++	return 0;
++}
++
+ void
+ cepheus_early_mark(unsigned int stage, const char *label)
+ {
+@@ -221,6 +275,9 @@ cepheus_early_mark(unsigned int stage, const char *label)
+ 		return;
+ 	}
+ 	cepheus_early_paint(stage);
++	if (!cepheus_early_keep_text(label)) {
++		return;
++	}
+ 	cepheus_early_string("CEPHEUS EARLY ");
+ 	if (stage >= 10) {
+ 		cepheus_early_putc((char)('0' + stage / 10));
+@@ -339,6 +396,9 @@ cepheus_early_boot_dump(const volatile void *p, const char *tag)
+ {
+ 	unsigned int i;
+ 
++	/* 0150: drop the 18-line boot-args dump so the ring buffer survives pass-2. */
++	return;
++
+ 	if (cepheus_fb_base == 0 || cepheus_fb_row_bytes == 0) {
+ 		return;
+ 	}
+@@ -462,15 +522,6 @@ cepheus_early_relocate(uintptr_t base)
+ 	early_fb = base;
+ 	__asm__ volatile("dsb sy" ::: "memory");
+ 	cepheus_early_mark(9, "physmap framebuffer VA live");
+-	/*
+-	 * 0149 decision experiment: once the framebuffer lives on the physmap
+-	 * cacheable alias, stop ALL early-console writes. Pass-2 then cannot
+-	 * touch the framebuffer. If the device becomes adb-reachable the fault
+-	 * was the write path; if it still hangs the fault is inside
+-	 * pmap_data_bootstrap() itself.
+-	 */
+-	early_disabled = 1;
+-	__asm__ volatile("dsb sy" ::: "memory");
+ }
+ 
+ void
