@@ -1,0 +1,37 @@
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -580,6 +580,8 @@ void pmap_load_io_filters(void);
+ void
+ pmap_data_bootstrap(void)
+ {
++	cepheus_early_reset_cursor_to(0u);
++	cepheus_early_mark(9, "0142 entry park row0");
+ 	cepheus_early_mark(8, "pdb 0118: entry");
+ 	/**
+ 	 * Set ptd_per_page to the maximum number of (pt_desc_t + ptd_info_t) we can
+@@ -708,19 +710,23 @@ pmap_data_bootstrap(void)
+ 
+ 	cepheus_early_mark(8, "pdb 0118: pv_head -> LOW VA");
+ 	pv_head_table = (pv_entry_t **)(uintptr_t)avail_start;
++	cepheus_early_mark(0, "0142 pv_head assigned");
+ 
+ 	/**
+ 	 * ptd_root_table must start on a page boundary because all of the math for
+ 	 * associating pt_desc_t objects with ptd_info objects assumes the first
+ 	 * pt_desc_t in a page starts at the beginning of the page it resides in.
+ 	 */
++	cepheus_early_mark(0, "0142 pre round pv");
+ 	avail_start = round_page(avail_start + pv_head_size);
++	cepheus_early_mark(0, "0142 post round pv");
+ 
+ 	/* 0140: park on row 0. 0139 proved the row-67 wrap is causal (marks
+ 	 * advanced to `pstart PA=0x...`), but its row-60 start left only ~8 text
+ 	 * rows and re-hit the wrap. Row 0 gives the full 68-row budget so the
+ 	 * entire pass-2 window prints; any later stop lands on an explicit mark
+ 	 * and is a real fault, not a cursor wrap artifact. */
++	cepheus_early_mark(0, "0142 pre park");
+ 	cepheus_early_reset_cursor_to(0u);
+ 	cepheus_early_mark(9, "0140 cursor parked row0");
+ 	cepheus_early_status_dump();

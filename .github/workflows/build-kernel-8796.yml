@@ -526,6 +526,13 @@ jobs:
         #             it is a real fault (suspect avail_start corrupted). Add a
         #             dense mark chain in that window to pinpoint the exact
         #             statement on the next photo.
+        # 0142   16T: 0141 interval photo is unchanged at `pv_head -> LOW VA`,
+        #             but the screen is near the bottom row, so a wrap artifact
+        #             is not yet excluded. Park pass 2 at function ENTRY (row 0)
+        #             to guarantee a full 68-row budget, and add dense marks in
+        #             pv_head -> ptd_root window (pv_head assigned, pre/post
+        #             round_page, pre-park). Either the boot advances (wrap was
+        #             causal) or the last 0142 mark pinpoints a real fault.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -588,7 +595,8 @@ jobs:
             0138-16t-no-wrap-clear \
             0139-16t-park-cursor-row60 \
             0140-16t-park-cursor-row0 \
-            0141-16t-pdb-attr-window-probes
+            0141-16t-pdb-attr-window-probes \
+            0142-16t-entry-park-pvwindow-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
