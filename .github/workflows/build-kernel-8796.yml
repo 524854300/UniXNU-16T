@@ -517,6 +517,7 @@ jobs:
         #             68-row budget; single-constant change, no putc/global
         #             change (no 0138-style regression). Any later stop now
         #             lands on an explicit mark => real fault, not a wrap.
+        #             rerun on a fresh commit: prior run platform-cancelled 3x.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
