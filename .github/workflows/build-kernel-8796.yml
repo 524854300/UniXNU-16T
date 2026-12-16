@@ -557,6 +557,10 @@ jobs:
         #             pass-2 stops (0144/0145/0146) are exactly a row-0 clear
         #             through the physmap alias after TTBR0 off. Skipping that
         #             clear (glyph writes still overwrite row 0) avoids the fault.
+        # 0148   16T: unique-stage bare probes around pass-2 pmap_data_bootstrap().
+        #             0147 row0 clear-skip left stop unchanged -> clear is not the
+        #             only fault. Distinct paint(stage) colours make the green bar
+        #             report progress even if the text row buffer stops advancing.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -625,7 +629,8 @@ jobs:
             0144-16t-pmapdb-call-probes \
             0145-16t-pb-entry-park-dense \
             0146-16t-no-clear-pass2 \
-            0147-16t-skip-clear-on-wrap
+            0147-16t-skip-clear-on-wrap \
+            0148-16t-unique-stage-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

@@ -1,0 +1,27 @@
+diff --git a/osfmk/arm/pmap/pmap.c b/osfmk/arm/pmap/pmap.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -2183,14 +2183,15 @@ pmap_bootstrap(
+ 	 * space for these data structures.
+ 	 */
+ 	cepheus_early_mark(9, "0145 pre pdboot");
+-	cepheus_early_mark(8, "pb 0112: pre data_boot");
+-	cepheus_early_mark(9, "0145 pre rst");
+-	cepheus_early_mark(9, "0146 skip pre rst");
+-	cepheus_early_mark(9, "0145 post rst");
+-	cepheus_early_mark(9, "0144 pre dcall row0");
+-	cepheus_early_mark(0, "0144 pre dcall");
++	cepheus_early_mark(1, "0148 A pre databoot");
++	cepheus_early_mark(2, "0148 B pre rst");
++	cepheus_early_mark(3, "0148 C skip rst");
++	cepheus_early_mark(4, "0148 D post rst");
++	cepheus_early_mark(5, "0148 E predcallrow0");
++	cepheus_early_mark(6, "0148 F pre dcall");
++	cepheus_early_mark(7, "0148 G CALL pmapdb");
+ 	pmap_data_bootstrap();
+-	cepheus_early_mark(0, "0144 post dcall");
++	cepheus_early_mark(7, "0148 H RETURN pmapdb");
+ 	cepheus_early_mark(8, "pb 0112: post data_boot");
+ 
+ 	/**
