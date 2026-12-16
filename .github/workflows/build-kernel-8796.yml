@@ -561,6 +561,10 @@ jobs:
         #             0147 row0 clear-skip left stop unchanged -> clear is not the
         #             only fault. Distinct paint(stage) colours make the green bar
         #             report progress even if the text row buffer stops advancing.
+        # 0149   16T: silence early console after relocate() to physmap alias.
+        #             Decision experiment: pass-2 does no framebuffer writes.
+        #             adb up => fault is the pass-2 write path; still hung =>
+        #             fault is inside pmap_data_bootstrap(), pivot there.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -630,7 +634,8 @@ jobs:
             0145-16t-pb-entry-park-dense \
             0146-16t-no-clear-pass2 \
             0147-16t-skip-clear-on-wrap \
-            0148-16t-unique-stage-probes
+            0148-16t-unique-stage-probes \
+            0149-16t-silence-after-relocate
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

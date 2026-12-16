@@ -1,0 +1,20 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -462,6 +462,15 @@ cepheus_early_relocate(uintptr_t base)
+ 	early_fb = base;
+ 	__asm__ volatile("dsb sy" ::: "memory");
+ 	cepheus_early_mark(9, "physmap framebuffer VA live");
++	/*
++	 * 0149 decision experiment: once the framebuffer lives on the physmap
++	 * cacheable alias, stop ALL early-console writes. Pass-2 then cannot
++	 * touch the framebuffer. If the device becomes adb-reachable the fault
++	 * was the write path; if it still hangs the fault is inside
++	 * pmap_data_bootstrap() itself.
++	 */
++	early_disabled = 1;
++	__asm__ volatile("dsb sy" ::: "memory");
+ }
+ 
+ void
