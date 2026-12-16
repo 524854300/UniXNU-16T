@@ -549,6 +549,10 @@ jobs:
         #             stop is pass-2 `pb 0112: pre data_boot` with 0144 reset
         #             not shown. Park row0 at pmap_bootstrap ENTRY so pass-2
         #             starts clean, split pre-rst/post-rst + call densely.
+        # 0146   16T: 0144/0145 both stop right before a reset_cursor_to(0)
+        #             in pass 2 (after TTBR0 off, framebuffer on physmap alias).
+        #             Both resets -> plain marks; no clear_row. Walk past pb
+        #             entry/pre data_boot to confirm clear_row is the fault.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -615,7 +619,8 @@ jobs:
             0142-16t-entry-park-pvwindow-probes \
             0143-16t-vm-park-auxkc-probes \
             0144-16t-pmapdb-call-probes \
-            0145-16t-pb-entry-park-dense
+            0145-16t-pb-entry-park-dense \
+            0146-16t-no-clear-pass2
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
