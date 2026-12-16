@@ -1,0 +1,35 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index 0000000..1111111 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1330,6 +1330,8 @@ arm_vm_prot_init(__unused boot_args * args)
+ 	cepheus_early_mark(7, "vm w: tc bypassed");
+ 	}
+ 
++	cepheus_early_reset_cursor_to(0u);
++	cepheus_early_mark(9, "0143 vm park row0");
+ 	cepheus_early_mark(7, "vm x1: pre extra");
+ 	if (segSizeEXTRADATA != 0) {
+ 		if (segEXTRADATA <= segLOWEST) {
+@@ -1345,17 +1347,21 @@ arm_vm_prot_init(__unused boot_args * args)
+ 	}
+ 
+ 	cepheus_early_mark(7, "vm x2: post extra");
++	cepheus_early_mark(0, "0143 pre auxkc get");
+ 	const DTMemoryMapRange *auxKC_range, *auxKC_header_range;
+ 	unsigned int auxKC_range_size, auxKC_header_range_size;
+ 
+ 	err = SecureDTGetProperty(memory_map, "AuxKC", (const void**)&auxKC_range,
+ 	    &auxKC_range_size);
++	cepheus_early_mark(0, "0143 post auxkc get");
+ 	if (err != kSuccess) {
+ 		goto noAuxKC;
+ 	}
+ 	assert(auxKC_range_size == sizeof(DTMemoryMapRange));
++	cepheus_early_mark(0, "0143 pre auxkc hdr");
+ 	err = SecureDTGetProperty(memory_map, "AuxKC-mach_header",
+ 	    (const void**)&auxKC_header_range, &auxKC_header_range_size);
++	cepheus_early_mark(0, "0143 post auxkc hdr");
+ 	if (err != kSuccess) {
+ 		goto noAuxKC;
+ 	}

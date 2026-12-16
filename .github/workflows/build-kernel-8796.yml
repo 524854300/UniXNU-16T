@@ -533,6 +533,12 @@ jobs:
         #             pv_head -> ptd_root window (pv_head assigned, pre/post
         #             round_page, pre-park). Either the boot advances (wrap was
         #             causal) or the last 0142 mark pinpoints a real fault.
+        # 0143   16T: 0142 photo proves pass 2 fully exits pmap and reaches
+        #             arm_vm_init `vm x2: post extra`, again near the FB bottom.
+        #             Park row0 at vm x1 and add dense marks around the AuxKC
+        #             property reads immediately after vm x2. Progress past
+        #             vm x2 proves a second wrap artifact; otherwise the last
+        #             0143 mark pinpoints the real fault.
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
@@ -596,7 +602,8 @@ jobs:
             0139-16t-park-cursor-row60 \
             0140-16t-park-cursor-row0 \
             0141-16t-pdb-attr-window-probes \
-            0142-16t-entry-park-pvwindow-probes
+            0142-16t-entry-park-pvwindow-probes \
+            0143-16t-vm-park-auxkc-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
