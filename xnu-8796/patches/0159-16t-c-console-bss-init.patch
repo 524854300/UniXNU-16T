@@ -1,0 +1,21 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -461,6 +461,17 @@
+ cepheus_early_video(uintptr_t base, unsigned int row_bytes,
+     unsigned int width, unsigned int height)
+ {
++	/* 0159: this function is called from start.s right after MMU-on, BEFORE the
++	 * C runtime clears BSS. early_disabled / early_panicking / early_started /
++	 * early_row / early_col are uninitialised statics in __bss; firmware
++	 * leftovers in early_disabled make putc()/mark() gate off every draw.
++	 * Zero them explicitly so the console is self-initialising. */
++	early_disabled = 0;
++	early_panicking = 0;
++	early_started = 0;
++	early_row = 0;
++	early_col = 0;
++
+ 	/* One full cell plus the bottom band has to fit, or the console has zero
+ 	 * rows and the first newline would divide by zero. The upper bounds keep
+ 	 * a bogus Video record from overflowing the size/coverage arithmetic. */
