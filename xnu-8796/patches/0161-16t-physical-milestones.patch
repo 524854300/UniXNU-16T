@@ -1,0 +1,95 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -53,6 +53,12 @@
+ volatile uint32_t cepheus_fb_row_bytes;
+ volatile uint32_t cepheus_fb_width;
+ volatile uint32_t cepheus_fb_height;
++
++/* 0161: real FB physical address, captured by start.s while x20
++ * (boot_args PA) is still valid. Has an initializer -> lives in
++ * __DATA, never the uncleared __BSS that broke the legacy console.
++ * Fallback is the PA from the UEFI fb dump on this cepheus board. */
++volatile uintptr_t cepheus_marks_fbpa = 0x9c0000000u;
+ 
+ extern unsigned char iso_font[256 * 16];
+ 
+@@ -364,7 +370,8 @@
+ 	};
+ 	unsigned int i;
+ 
+-	if (early_disabled || label == NULL) {
++	/* 0161: pure physical milestone, no console-state gate. */
++	if (label == NULL) {
+ 		return;
+ 	}
+ 	for (i = 0; i < (unsigned int)(sizeof(ms) / sizeof(ms[0])); i++) {
+@@ -377,18 +384,22 @@
+ 			uint32_t col = ms_col[i];
+ 			unsigned int r, c;
+ 
+-			if (x + EARLY_MS_W > early_width ||
+-			    y + EARLY_MS_H >= early_height) {
+-				return;
+-			}
+-			for (r = 0; r < EARLY_MS_H; r++) {
+-				volatile uint32_t *p = EARLY_PTR +
+-				    (y + r) * EARLY_STRIDE + x;
+-				for (c = 0; c < EARLY_MS_W; c++) {
+-					p[c] = col;
++			/* 0161: pure physical write through the PA captured in
++			 * start.s (V=P bootstrap / physmap alias, proven by
++			 * 0154-0156 and 0134). No EARLY_PTR, no console globals. */
++			{
++				volatile uint32_t *fb =
++				    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;
++				if ((uintptr_t)fb < 0x10000000ul) {
++					return;
+ 				}
+-				cepheus_early_sync((uintptr_t)p,
+-				    (unsigned long)EARLY_MS_W * 4u);
++				for (r = 0; r < EARLY_MS_H; r++) {
++					volatile uint32_t *p = fb + (y + r) * 1080u + x;
++					for (c = 0; c < EARLY_MS_W; c++) {
++						p[c] = col;
++					}
++				}
++				__asm__ volatile("dsb sy" ::: "memory");
+ 			}
+ 			return;
+ 		}
+@@ -398,10 +409,11 @@
+ void
+ cepheus_early_mark(unsigned int stage, const char *label)
+ {
+-	if (early_disabled || stage > 20) {
+-		return;
+-	}
+-	cepheus_early_paint(stage);
++	/* 0161: milestone is physical and self-contained; do not let the
++	 * legacy console gate or the <=20 stage cap suppress it. */
++	if (stage > 40) {
++		return;
++	}
+ 	cepheus_early_milestone(label);
+ 	if (!cepheus_early_keep_text(label)) {
+ 		return;
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -1776,6 +1776,15 @@
+ 	b.ne	Lk156f_row
+ 	dsb	sy
+ #endif
++	/* 0161: capture the real FB physical address while x20 (boot_args
++	 * PA) is still valid -- the same proven-good source every visible
++	 * 0154/0155/0156 marker used. Store to a DATA global so the C
++	 * physical milestones work after x20 is clobbered in arm_init. */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	adrp	x7, EXT(cepheus_marks_fbpa)@page
++	add	x7, x7, EXT(cepheus_marks_fbpa)@pageoff
++	str	x6, [x7]
++	dsb	sy
+ 	b		EXT(arm_init)
+ #endif
+ Ltrampoline:

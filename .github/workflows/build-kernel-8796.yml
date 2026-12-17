@@ -653,7 +653,8 @@ jobs:
             0157-16t-visible-cstage-marks \
             0158-16t-c-console-true-fb-base \
             0159-16t-c-console-bss-init \
-            0160-16t-video-base-64bit
+            0160-16t-video-base-64bit \
+            0161-16t-physical-milestones
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
