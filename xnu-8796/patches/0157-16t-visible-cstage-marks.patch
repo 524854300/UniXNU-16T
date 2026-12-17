@@ -1,0 +1,147 @@
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -225,6 +225,14 @@
+ cepheus_early_keep_text(const char *label)
+ {
+ 	static const char *const keep[] = {
++		/* 0157: mainline checkpoints restored so the last visible line
++		 * names the deepest stage even when the milestone grid clips. */
++		"arm_init entered (MMU on)",
++		"entering arm_vm_init",
++		"calling pmap_bootstrap",
++		"pb 0112: pmap_bootstrap done",
++		"pdb 0118: done",
++		"0148 G CALL pmapdb",
+ 		"0142 entry park row0",
+ 		"pdb 0118: entry",
+ 		"vm a: enter",
+@@ -272,6 +280,121 @@
+ 	return 0;
+ }
+ 
++/*
++ * 0157 visible C-stage milestone grid.
++ *
++ * The legacy cepheus_early_paint() puts its position-coded block on
++ * FB row height-132, which on this panel (h=2232) lands on the bezel and
++ * is not visible in a photo.  Coupled with 0150's text whitelist, the C
++ * initialization chain became unobservable: a blank-looking screen was
++ * read as 'kernel did not get here' when in fact history (0118/0120/0144)
++ * proves it reached pmap_data_bootstrap pass-2.
++ *
++ * This is a SEPARATE draw path keyed by the exact milestone label, so it
++ * does not depend on the heavily-reused `stage` number.  Each label owns
++ * one unique x slot on a NEW, verified-visible absolute row (FB y=1400;
++ * 0156 uses 1500 and 0155 uses 1560, so the three rows never collide).
++ * Blocks are never cleared: the rightmost lit slot is the deepest
++ * milestone reached = the death point bracket.  Per-row dc cvac keeps the
++ * blocks visible after arm_vm_init relocates the console to the cacheable
++ * physmap alias (pass-2), which is exactly what 0134 proved necessary.
++ */
++#define EARLY_MS_MARK_X0 40u
++#define EARLY_MS_STEP    42u
++#define EARLY_MS_Y      1400u
++#define EARLY_MS_W      24u
++#define EARLY_MS_H      14u
++
++static void
++cepheus_early_milestone(const char *label)
++{
++	static const char *const ms[] = {
++		"arm_init entered (MMU on)",
++		"PE_init_platform done",
++		"ml_parse_cpu_topology done",
++		"cpu_bootstrap done",
++		"kernel_startup_bootstrap done",
++		"cpu_init done",
++		"entering arm_vm_init",
++		"vm a: enter",
++		"vm b: memparams ok",
++		"leaving bootstrap TTBR0",
++		"physmap framebuffer VA live",
++		"TTBR0 off; TLB flushed",
++		"calling pmap_bootstrap",
++		"pb 0112: entry",
++		"pdb 0118: entry",
++		"pdb 0118: done",
++		"pb 0112: pmap_bootstrap done",
++		"early I/O page tables ready",
++		"0148 A pre databoot",
++		"0148 G CALL pmapdb",
++		"0148 H RETURN pmapdb",
++		"pb 0112: post data_boot",
++		"arm_vm_init returned",
++		"calling serial_init",
++		"serial_init returned"
++	};
++	static const uint32_t ms_col[] = {
++		0xffff1a1au,
++		0xffff5a00u,
++		0xffff9a00u,
++		0xffffd400u,
++		0xffe8ff00u,
++		0xffa6ff00u,
++		0xff00ff2au,
++		0xff00ffa6u,
++		0xff00fff0u,
++		0xff00b3ffu,
++		0xff0070ffu,
++		0xff2a3cffu,
++		0xff702affu,
++		0xffb400ffu,
++		0xffff00c8u,
++		0xffff0064u,
++		0xffff3030u,
++		0xffffaa00u,
++		0xffeaff00u,
++		0xff00ff50u,
++		0xff00d0ffu,
++		0xff5000ffu,
++		0xffffffffu,
++		0xff00ff00u,
++		0xffff00ffu
++	};
++	unsigned int i;
++
++	if (early_disabled || label == NULL) {
++		return;
++	}
++	for (i = 0; i < (unsigned int)(sizeof(ms) / sizeof(ms[0])); i++) {
++		const char *a = label;
++		const char *b = ms[i];
++		while (*a != '\0' && *a == *b) { a++; b++; }
++		if (*a == '\0' && *b == '\0') {
++			unsigned int x = EARLY_MS_MARK_X0 + i * EARLY_MS_STEP;
++			unsigned int y = EARLY_MS_Y;
++			uint32_t col = ms_col[i];
++			unsigned int r, c;
++
++			if (x + EARLY_MS_W > early_width ||
++			    y + EARLY_MS_H >= early_height) {
++				return;
++			}
++			for (r = 0; r < EARLY_MS_H; r++) {
++				volatile uint32_t *p = EARLY_PTR +
++				    (y + r) * EARLY_STRIDE + x;
++				for (c = 0; c < EARLY_MS_W; c++) {
++					p[c] = col;
++				}
++				cepheus_early_sync((uintptr_t)p,
++				    (unsigned long)EARLY_MS_W * 4u);
++			}
++			return;
++		}
++	}
++}
++
+ void
+ cepheus_early_mark(unsigned int stage, const char *label)
+ {
+@@ -279,6 +402,7 @@
+ 		return;
+ 	}
+ 	cepheus_early_paint(stage);
++	cepheus_early_milestone(label);
+ 	if (!cepheus_early_keep_text(label)) {
+ 		return;
+ 	}
