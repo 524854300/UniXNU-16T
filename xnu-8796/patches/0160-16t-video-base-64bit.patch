@@ -1,0 +1,12 @@
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -1262,7 +1262,7 @@
+ 	 * globals above are unreadable under bootstrap TTBR0 (KVA = 0xff fill),
+ 	 * which left early_fb at the wrong default PA and hid the whole C console.
+ 	 * x20 is the proven-good boot_args PA used by every visible marker. */
+-	ldr		w0, [x20, BA_VIDEO_BASE]
++	ldr		x0, [x20, BA_VIDEO_BASE]
+ 	ldr		w1, [x20, BA_VIDEO_ROW_BYTES]
+ 	ldr		w2, [x20, BA_VIDEO_WIDTH]
+ 	ldr		w3, [x20, BA_VIDEO_HEIGHT]
