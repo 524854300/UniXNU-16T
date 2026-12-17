@@ -1,0 +1,252 @@
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -1204,6 +1204,41 @@
+  * stack access is the explicit push before the cyan mark.
+  */
+ cepheus_entry_probe:
++#if defined(CEPHEUS)
++	/*
++	 * 0156 staged marker k156a (red) at fb(80,1500).
++	 * Physical V=P write to boot_args->Video (fallback 0x90000000),
++	 * valid after MMU is on (0155 proved it). x20 holds boot_args PA.
++	 * Scratch: x5,x6,x7,x11,x12,x13,x14 (dead on this path).
++	 */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk156a_fb2
++	cbz	x7, Lk156a_fb2
++	b	Lk156a_calc
++Lk156a_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk156a_calc:
++	mov	x11, #1500
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(80 * 4)
++	mov	w12, #0x0
++	movk	w12, #0xffff, lsl #16
++	mov	x13, #24
++Lk156a_row:
++	mov	x14, #24
++Lk156a_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk156a_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk156a_row
++	dsb	sy
++#endif
+ 	/* Publish the framebuffer record in PA space for arm_init(). */
+ 	adrp	x9, EXT(cepheus_fb_base)@page
+ 	add		x9, x9, EXT(cepheus_fb_base)@pageoff
+@@ -1236,10 +1271,80 @@
+ 	add		x9, x9, EXT(cepheus_fb_height)@pageoff
+ 	ldr		w3, [x9]
+ 	bl		EXT(cepheus_early_video)
++#if defined(CEPHEUS)
++	/*
++	 * 0156 staged marker k156b (orange) at fb(180,1500).
++	 * Physical V=P write to boot_args->Video (fallback 0x90000000),
++	 * valid after MMU is on (0155 proved it). x20 holds boot_args PA.
++	 * Scratch: x5,x6,x7,x11,x12,x13,x14 (dead on this path).
++	 */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk156b_fb2
++	cbz	x7, Lk156b_fb2
++	b	Lk156b_calc
++Lk156b_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk156b_calc:
++	mov	x11, #1500
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(180 * 4)
++	mov	w12, #0x8040
++	movk	w12, #0xffff, lsl #16
++	mov	x13, #24
++Lk156b_row:
++	mov	x14, #24
++Lk156b_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk156b_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk156b_row
++	dsb	sy
++#endif
+ 	mov		x19, x0
+ 	mov		x0, x20
+ 	mov		x1, #0
+ 	bl		EXT(cepheus_early_boot_dump)
++#if defined(CEPHEUS)
++	/*
++	 * 0156 staged marker k156c (yellowgreen) at fb(280,1500).
++	 * Physical V=P write to boot_args->Video (fallback 0x90000000),
++	 * valid after MMU is on (0155 proved it). x20 holds boot_args PA.
++	 * Scratch: x5,x6,x7,x11,x12,x13,x14 (dead on this path).
++	 */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk156c_fb2
++	cbz	x7, Lk156c_fb2
++	b	Lk156c_calc
++Lk156c_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk156c_calc:
++	mov	x11, #1500
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(280 * 4)
++	mov	w12, #0xff00
++	movk	w12, #0xffc0, lsl #16
++	mov	x13, #24
++Lk156c_row:
++	mov	x14, #24
++Lk156c_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk156c_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk156c_row
++	dsb	sy
++#endif
+ 	mov		x0, x19
+ 	/* band 1, white, rows H-96..H-89: the branch arrived */
+ 	ldr		x5, [x20, BA_VIDEO_BASE]
+@@ -1266,6 +1371,41 @@
+ 	b.ne	Lprobe1_row
+ 	dsb		sy
+ Lprobe1_done:
++#if defined(CEPHEUS)
++	/*
++	 * 0156 staged marker k156d (green) at fb(380,1500).
++	 * Physical V=P write to boot_args->Video (fallback 0x90000000),
++	 * valid after MMU is on (0155 proved it). x20 holds boot_args PA.
++	 * Scratch: x5,x6,x7,x11,x12,x13,x14 (dead on this path).
++	 */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk156d_fb2
++	cbz	x7, Lk156d_fb2
++	b	Lk156d_calc
++Lk156d_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk156d_calc:
++	mov	x11, #1500
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(380 * 4)
++	mov	w12, #0xff00
++	movk	w12, #0xff, lsl #16
++	mov	x13, #24
++Lk156d_row:
++	mov	x14, #24
++Lk156d_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk156d_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk156d_row
++	dsb	sy
++#endif
+ 	/* MMU enabled at the current exception level? */
+ 	mrs		x9, CurrentEL
+ 	lsr		x9, x9, #2
+@@ -1363,6 +1503,41 @@
+ 	dsb		sy
+ Lprobe3_done:
+ Lprobe_el_done:
++#if defined(CEPHEUS)
++	/*
++	 * 0156 staged marker k156e (azure) at fb(480,1500).
++	 * Physical V=P write to boot_args->Video (fallback 0x90000000),
++	 * valid after MMU is on (0155 proved it). x20 holds boot_args PA.
++	 * Scratch: x5,x6,x7,x11,x12,x13,x14 (dead on this path).
++	 */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk156e_fb2
++	cbz	x7, Lk156e_fb2
++	b	Lk156e_calc
++Lk156e_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk156e_calc:
++	mov	x11, #1500
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(480 * 4)
++	mov	w12, #0x80ff
++	movk	w12, #0xff00, lsl #16
++	mov	x13, #24
++Lk156e_row:
++	mov	x14, #24
++Lk156e_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk156e_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk156e_row
++	dsb	sy
++#endif
+ 	/* the one stack access: a fault leaves the marks above */
+ 	str		xzr, [sp, #-16]!
+ 	add		sp, sp, #16
+@@ -1570,6 +1745,41 @@
+ 	bl		EXT(cepheus_early_boot_dump)
+ 	/* Enter arm_init PC-relatively: no lr, no adrp, no slide. */
+ 	mov		x0, x19
++#if defined(CEPHEUS)
++	/*
++	 * 0156 staged marker k156f (blue) at fb(580,1500).
++	 * Physical V=P write to boot_args->Video (fallback 0x90000000),
++	 * valid after MMU is on (0155 proved it). x20 holds boot_args PA.
++	 * Scratch: x5,x6,x7,x11,x12,x13,x14 (dead on this path).
++	 */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk156f_fb2
++	cbz	x7, Lk156f_fb2
++	b	Lk156f_calc
++Lk156f_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk156f_calc:
++	mov	x11, #1500
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(580 * 4)
++	mov	w12, #0xff
++	movk	w12, #0xff00, lsl #16
++	mov	x13, #24
++Lk156f_row:
++	mov	x14, #24
++Lk156f_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk156f_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk156f_row
++	dsb	sy
++#endif
+ 	b		EXT(arm_init)
+ #endif
+ Ltrampoline:
