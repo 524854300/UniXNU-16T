@@ -1,0 +1,52 @@
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -459,6 +459,48 @@
+ 	// Unlock the core for debugging
+ 	msr		OSLAR_EL1, xzr
+ 	msr		DAIFSet, #(DAIFSC_ALL)				// Disable all interrupts
++
++#if defined(CEPHEUS)
++	/*
++	 * 0154 kernel-entry marker: MAGENTA 24x24 at fb(520,1560), mid-screen
++	 * visible area. Runs here at the kernel's first instructions with the MMU
++	 * still OFF (UEFI tail-jumped with MMU down), so these are V=P physical
++	 * writes that reach the panel directly -- no page tables, no console init.
++	 * x0/x20 still hold the boot_args PA at this point.
++	 *
++	 * Colour is deliberately unique: BGRA 0xFFFF00FF (magenta) cannot be
++	 * confused with the UEFI 0153 green/blue squares or the XNU stage bands.
++	 * Base prefers boot_args->Video; falls back to 0x90000000 (the real FB PA
++	 * the UEFI green marker proved live on 0153).
++	 */
++	ldr	x6, [x0, BA_VIDEO_BASE]
++	ldr	x7, [x0, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk0154_fb2
++	cbz	x7, Lk0154_fb2
++	b	Lk0154_calc
++Lk0154_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk0154_calc:
++	mov	x11, #1560
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(520 * 4)
++	mov	w12, #0x00FF
++	movk	w12, #0xFFFF, lsl #16		// BGRA magenta 0xFFFF00FF
++	mov	x13, #24
++Lk0154_row:
++	mov	x14, #24
++Lk0154_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk0154_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk0154_row
++	dsb	sy
++#endif
+ 
+ 	mov		x20, x0
+ 	mov		x21, #0

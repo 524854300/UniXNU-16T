@@ -646,7 +646,8 @@ jobs:
             0148-16t-unique-stage-probes \
             0149-16t-silence-after-relocate \
             0150-16t-slim-marks \
-            0151-16t-early-anchor-restore
+            0151-16t-early-anchor-restore \
+            0154-16t-kernel-entry-marker
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
