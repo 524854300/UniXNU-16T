@@ -1,0 +1,132 @@
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -580,6 +580,42 @@
+ 
+ 
+ 	// Get the kernel memory parameters from the boot args
++
++#if defined(CEPHEUS)
++	/*
++	 * 0155 staged marker k155a (cyan) at fb(120,1560), mid-screen
++	 * visible row. Physical V=P write to boot_args->Video (fallback
++	 * 0x90000000). x20 holds the boot_args PA throughout start_first_cpu.
++	 * Registers used: x6,x7,x11,x12,x13,x14 (all scratch at this point).
++	 */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk155a_fb2
++	cbz	x7, Lk155a_fb2
++	b	Lk155a_calc
++Lk155a_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk155a_calc:
++	mov	x11, #1560
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(120 * 4)
++	mov	w12, #0xffff
++	movk	w12, #0xff00, lsl #16
++	mov	x13, #24
++Lk155a_row:
++	mov	x14, #24
++Lk155a_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk155a_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk155a_row
++	dsb	sy
++#endif
+ 	ldr		x22, [x20, BA_VIRT_BASE]			// Get the kernel virt base
+ 	ldr		x23, [x20, BA_PHYS_BASE]			// Get the kernel phys base
+ 	ldr		x24, [x20, BA_MEM_SIZE]				// Get the physical memory size
+@@ -669,6 +705,42 @@
+ 	subs	x2, x2, #1							//   entries--
+ 	b.ne	Linvalidate_bootstrap				// } while (entries != 0)
+ 
++#if defined(CEPHEUS)
++	/*
++	 * 0155 staged marker k155b (yellow) at fb(240,1560), mid-screen
++	 * visible row. Physical V=P write to boot_args->Video (fallback
++	 * 0x90000000). x20 holds the boot_args PA throughout start_first_cpu.
++	 * Registers used: x6,x7,x11,x12,x13,x14 (all scratch at this point).
++	 */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk155b_fb2
++	cbz	x7, Lk155b_fb2
++	b	Lk155b_calc
++Lk155b_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk155b_calc:
++	mov	x11, #1560
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(240 * 4)
++	mov	w12, #0xff00
++	movk	w12, #0xffff, lsl #16
++	mov	x13, #24
++Lk155b_row:
++	mov	x14, #24
++Lk155b_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk155b_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk155b_row
++	dsb	sy
++#endif
++
+ 	/*
+ 	 * In order to reclaim memory on targets where TZ0 (or some other entity)
+ 	 * must be located at the base of memory, iBoot may set the virtual and
+@@ -938,6 +1010,42 @@
+ 	MOV64   x0, SCTLR_EL1_DEFAULT
+ 	MSR_SCTLR_EL1_X0
+ 	isb		sy
++
++#if defined(CEPHEUS)
++	/*
++	 * 0155 staged marker k155c (white) at fb(360,1560), mid-screen
++	 * visible row. Physical V=P write to boot_args->Video (fallback
++	 * 0x90000000). x20 holds the boot_args PA throughout start_first_cpu.
++	 * Registers used: x6,x7,x11,x12,x13,x14 (all scratch at this point).
++	 */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lk155c_fb2
++	cbz	x7, Lk155c_fb2
++	b	Lk155c_calc
++Lk155c_fb2:
++	MOV64	x6, 0x90000000
++	mov	x7, #4320
++Lk155c_calc:
++	mov	x11, #1560
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(360 * 4)
++	mov	w12, #0xffff
++	movk	w12, #0xffff, lsl #16
++	mov	x13, #24
++Lk155c_row:
++	mov	x14, #24
++Lk155c_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lk155c_px
++	add	x6, x6, x7
++	sub	x6, x6, #(24 * 4)
++	subs	x13, x13, #1
++	b.ne	Lk155c_row
++	dsb	sy
++#endif
+ 
+ #if defined(CEPHEUS)
+ 	/* checkpoint C, MMU on: blue band, rows H-56..H-49 */
