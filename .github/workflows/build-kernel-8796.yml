@@ -650,7 +650,8 @@ jobs:
             0154-16t-kernel-entry-marker \
             0155-16t-entry-staged-markers \
             0156-16t-entry-probe-staged-markers \
-            0157-16t-visible-cstage-marks
+            0157-16t-visible-cstage-marks \
+            0158-16t-c-console-true-fb-base
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

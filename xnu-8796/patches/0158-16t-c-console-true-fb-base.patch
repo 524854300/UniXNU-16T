@@ -1,0 +1,30 @@
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -1258,18 +1258,14 @@
+ 	str		w10, [x9]
+ 	/* Point the C console at the firmware framebuffer (prints its banner), */
+ 	/* then dump what the kernel was handed: boot args[0x00..0x80].        */
+-	adrp	x9, EXT(cepheus_fb_base)@page
+-	add		x9, x9, EXT(cepheus_fb_base)@pageoff
+-	ldr		w0, [x9]
+-	adrp	x9, EXT(cepheus_fb_row_bytes)@page
+-	add		x9, x9, EXT(cepheus_fb_row_bytes)@pageoff
+-	ldr		w1, [x9]
+-	adrp	x9, EXT(cepheus_fb_width)@page
+-	add		x9, x9, EXT(cepheus_fb_width)@pageoff
+-	ldr		w2, [x9]
+-	adrp	x9, EXT(cepheus_fb_height)@page
+-	add		x9, x9, EXT(cepheus_fb_height)@pageoff
+-	ldr		w3, [x9]
++	/* 0158: pass the real FB record from boot_args PA (x20). The linked-VA
++	 * globals above are unreadable under bootstrap TTBR0 (KVA = 0xff fill),
++	 * which left early_fb at the wrong default PA and hid the whole C console.
++	 * x20 is the proven-good boot_args PA used by every visible marker. */
++	ldr		w0, [x20, BA_VIDEO_BASE]
++	ldr		w1, [x20, BA_VIDEO_ROW_BYTES]
++	ldr		w2, [x20, BA_VIDEO_WIDTH]
++	ldr		w3, [x20, BA_VIDEO_HEIGHT]
+ 	bl		EXT(cepheus_early_video)
+ #if defined(CEPHEUS)
+ 	/*
