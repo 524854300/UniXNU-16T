@@ -661,7 +661,8 @@ jobs:
             0165-16t-arm-init-late-bisect \
             0166-16t-arm-vm-init-internal-bisect \
             0167-16t-pmap-post-bisect \
-            0168-16t-pmap-init-pte-internal-bisect
+            0168-16t-pmap-init-pte-internal-bisect \
+            0169-16t-pvh-test-bifurcate
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

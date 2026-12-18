@@ -1,0 +1,39 @@
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -66,6 +66,20 @@
+ 	}                                                                      \
+ } while (0)
+ 
++/* 0169: FRESH row y=850 inside pmap_init_pte_page; reuses fbpa extern from 0168. */
++#define C169_BLK(px, col) do {                                                \
++	volatile uint32_t *fb169 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb169 >= 0x10000000ul) {                                \
++		for (unsigned int r169 = 0; r169 < 40; r169++) {                  \
++			volatile uint32_t *p169 = fb169 +                           \
++			    (850u + r169) * 1080u + (px);                           \
++			for (unsigned int c169 = 0; c169 < 40; c169++)               \
++				p169[c169] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ #include <os/overflow.h>
+ 
+ #include <vm/pmap.h>
+@@ -6734,6 +6748,7 @@
+ 	C168_BLK(140, 0xffffa020u);   /* 0168-L: after ml_static_vtop/pvh */
+ 
+ 	if (pvh_test_type(pvh, PVH_TYPE_NULL)) {
++		C169_BLK(60, 0xffffff20u);    /* 0169-O: after pvh_test_type deref */
+ 		if (alloc_ptd) {
+ 			/*
+ 			 * This path should only be invoked from arm_vm_init.  If we are emulating 16KB pages
+@@ -6748,6 +6763,7 @@
+ 			pvh_update_head_unlocked(pvh, ptdp, PVH_TYPE_PTDP);
+ 			/* Clear all PVH flags when using a page for a PTD to avoid tripping unexpected page flag usage checks. */
+ 			pvh_set_flags(pvh, 0);
++			C169_BLK(140, 0xff20ffffu);   /* 0169-P: after ptd_alloc+head+flags */
+ 		} else {
+ 			panic("pmap_init_pte_page(): pte_p %p", pte_p);
+ 		}
