@@ -1,0 +1,60 @@
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -2368,9 +2368,26 @@
+ #endif
+ }
+ 
++/* 0175: physical-write probe on FRESH row y=530, pmap_static_allocations_done.
++ * Local macro + extern to avoid fragile include-block context. */
++extern volatile uintptr_t cepheus_marks_fbpa;
++#define C175_BLK(px, col) do {                                                \
++	volatile uint32_t *fb175 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb175 >= 0x10000000ul) {                                \
++		for (unsigned int r175 = 0; r175 < 40; r175++) {                  \
++			volatile uint32_t *p175 = fb175 +                           \
++			    (530u + r175) * 1080u + (px);                           \
++			for (unsigned int c175 = 0; c175 < 40; c175++)               \
++				p175[c175] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ void
+ pmap_static_allocations_done(void)
+ {
++	C175_BLK(60, 0xffff2020u);   /* 0175-AO: function entry */
+ 	pmap_paddr_t monitor_start_pa;
+ 	pmap_paddr_t monitor_end_pa;
+ 
+@@ -2386,6 +2403,7 @@
+ 
+ 	/* The bootstrap page tables are mapped RW at boostrap. */
+ 	pa_set_range_xprr_perm(monitor_start_pa, monitor_end_pa, XPRR_KERN_RW_PERM, XPRR_KERN_RO_PERM);
++	C175_BLK(140, 0xffffa020u);  /* 0175-AP: bootstrap ptables perm */
+ 
+ 	/*
+ 	 * We use avail_start as a pointer to the first address that has not
+@@ -2418,12 +2436,14 @@
+ 
+ 	/* PPL data is RW for the PPL, RO for the kernel. */
+ 	pa_set_range_xprr_perm(monitor_start_pa, monitor_end_pa, XPRR_KERN_RW_PERM, XPRR_PPL_RW_PERM);
++	C175_BLK(240, 0xffffff20u);  /* 0175-AQ: PPL data perm */
+ 
+ 	monitor_start_pa = kvtophys_nofail(segPPLTEXTB);
+ 	monitor_end_pa = monitor_start_pa + segSizePPLTEXT;
+ 
+ 	/* PPL text is RX for the PPL, RO for the kernel. */
+ 	pa_set_range_xprr_perm(monitor_start_pa, monitor_end_pa, XPRR_KERN_RX_PERM, XPRR_PPL_RX_PERM);
++	C175_BLK(340, 0xff20ff20u);  /* 0175-AR: PPL text perm */
+ 
+ 
+ 	/*
+@@ -2454,6 +2474,7 @@
+ 
+ 	/* Prevent remapping of the kernelcache */
+ 	pmap_lockdown_kc();
++	C175_BLK(440, 0xff20ffffu);  /* 0175-AS: function tail */
+ }
+ 
+ void
