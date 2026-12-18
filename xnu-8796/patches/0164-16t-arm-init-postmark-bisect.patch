@@ -1,0 +1,28 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -429,10 +429,12 @@
+ extern void cepheus_early_boot_dump(const volatile void *p, const char *tag);
+ extern volatile unsigned long cepheus_boot_regs[24];
+ 	cepheus_early_mark(1, "arm_init entered (MMU on)");
++	C163_BLK(1020, 0xffffffffu);   /* 0164-D: mark(1) returned */
+ 
+ 	arm_setup_pre_sign();
+ 
+ 	arm_slide_rebase_and_sign_image();
++	C163_BLK(980, 0xff2020ffu);    /* 0164-E: after rebase/sign */
+ 
+ 	/* If kernel integrity is supported, use a constant copy of the boot args. */
+ 	const_boot_args = *args;
+@@ -446,10 +448,12 @@
+ #endif /* defined(HAS_APPLE_PAC) */
+ 
+ 	PE_init_platform(FALSE, args); /* Get platform expert set up */
++	C163_BLK(940, 0xff20a0ffu);    /* 0164-F: PE_init_platform returned */
+ 	cepheus_early_mark(2, "PE_init_platform done");
+ 
+ #if __arm64__
+ 	configure_timer_apple_regs();
++	C163_BLK(200, 0xffff20c0u);    /* 0164-G: configure_timer returned */
+ 	wfe_timeout_configure();
+ 	wfe_timeout_init();
+ 
