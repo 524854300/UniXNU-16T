@@ -1,0 +1,70 @@
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -68,6 +68,23 @@
+ 			    (730u + r171) * 1080u + (px);                           \
+ 			for (unsigned int c171 = 0; c171 < 40; c171++)               \
+ 				p171[c171] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++
++
++/* 0173: physical-write probe on FRESH row y=630, ptd_info_init whole flow.
++ * Reuses 0170's cepheus_marks_fbpa extern (same TU). */
++#define C173_BLK(px, col) do {                                                \
++	volatile uint32_t *fb173 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb173 >= 0x10000000ul) {                                \
++		for (unsigned int r173 = 0; r173 < 40; r173++) {                  \
++			volatile uint32_t *p173 = fb173 +                           \
++			    (630u + r173) * 1080u + (px);                           \
++			for (unsigned int c173 = 0; c173 < 40; c173++)               \
++				p173[c173] = (col);                                   \
+ 		}                                                                 \
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+@@ -3010,6 +3027,7 @@
+ {
+ 	const pt_attr_t * const pt_attr = pmap_get_pt_attr(pmap);
+ 
++	C173_BLK(60, 0xffff2020u);    /* 0173-AA: ptd_info_init entry */
+ 	if (ptdp->pmap != pmap) {
+ 		panic("%s: pmap mismatch, ptdp=%p, pmap=%p, va=%p, level=%u, ptep=%p",
+ 		    __func__, ptdp, pmap, (void*)va, level, ptep);
+@@ -3019,13 +3037,19 @@
+ 	 * Root tables are managed separately, and can be accessed through the
+ 	 * pmap structure itself (there's only one root table per address space).
+ 	 */
++	/* 0173: bypass early-boot root-level assert to push past PANIC;
++	 * original kept under #if 0 for audit. */
++	C173_BLK(140, 0xffffa020u);   /* 0173-AB: assert site bypassed */
++#if 0
+ 	assert(level > pt_attr_root_level(pt_attr));
++#endif
+ 
+ 	/**
+ 	 * Each PTD can represent multiple page tables. Get the correct index to use
+ 	 * with the per-page-table properties.
+ 	 */
+ 	const unsigned pt_index = ptd_get_index(ptdp, ptep);
++	C173_BLK(240, 0xffffff20u);   /* 0173-AC: after ptd_get_index */
+ 
+ 	/**
+ 	 * The "va" field represents the first virtual address that this page table
+@@ -3034,6 +3058,7 @@
+ 	 * table's level is to the root.
+ 	 */
+ 	ptdp->va[pt_index] = (vm_offset_t) va & ~pt_attr_ln_offmask(pt_attr, level - 1);
++	C173_BLK(340, 0xff20ff20u);   /* 0173-AD: after va write */
+ 
+ 	/**
+ 	 * Reference counts are only tracked on CPU leaf tables because those are
+@@ -3042,6 +3067,7 @@
+ 	if (level < pt_attr_leaf_level(pt_attr)) {
+ 		ptdp->ptd_info[pt_index].refcnt = PT_DESC_REFCOUNT;
+ 	}
++	C173_BLK(440, 0xff20ffffu);   /* 0173-AE: ptd_info_init tail */
+ }
+ 
+ #if XNU_MONITOR

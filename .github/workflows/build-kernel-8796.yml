@@ -665,7 +665,8 @@ jobs:
             0169-16t-pvh-test-bifurcate \
             0170-16t-ptd-alloc-internal-bisect \
             0171-16t-ptd-tail-bisect \
-            0172-16t-ledger-early-boot-fix
+            0172-16t-ledger-early-boot-fix \
+            0173-16t-ptd-info-init-assert-bypass
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
