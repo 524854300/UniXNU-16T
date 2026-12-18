@@ -1,9 +1,9 @@
 --- a/osfmk/arm/arm_init.c
 +++ b/osfmk/arm/arm_init.c
-@@ -606,9 +606,25 @@
- 	__builtin_arm_wsr("pan", 1);
+@@ -634,10 +634,26 @@
  #endif  /* __ARM_PAN_AVAILABLE__ */
  
+ 	C165_BLK(840, 0xffffffffu);    /* 0165-P: about to enter arm_vm_init */
 +/* 0177: physical-write probe on FRESH row y=450, arm_init post-arm_vm_init.
 + * Reuses cepheus_marks_fbpa extern declared by 0163 above. */
 +#define C177_BLK(px, col) do {                                                \
@@ -21,12 +21,13 @@
 +} while (0)
  	cepheus_early_mark(7, "entering arm_vm_init");
  	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
  	cepheus_early_mark(15, "arm_vm_init returned");
 +	C177_BLK(60, 0xffff2020u);  /* 0177-AX: arm_vm_init returned */
  
  	if (debug_boot_arg) {
  		patch_low_glo();
-@@ -622,8 +638,10 @@
+@@ -651,8 +667,10 @@
  
  	/* Setup debugging output. */
  	cepheus_early_mark(16, "calling serial_init");
@@ -37,7 +38,7 @@
  	/*
  	 * framebuffer serial console is registered: hand the screen over now.
  	 * Leaving the early console on would keep painting its own text grid over
-@@ -632,8 +650,10 @@
+@@ -661,8 +679,10 @@
  	if (serial_exists) {
  		cepheus_early_disable();
  	}
