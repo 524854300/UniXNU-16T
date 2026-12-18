@@ -1,0 +1,92 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -42,6 +42,22 @@
+ #include <arm64/proc_reg.h>
+ #include <arm64/lowglobals.h>
+ #include <arm64/cepheus_early.h>
++/* 0166: physical-write probe on FRESH row y=1100 (no collision with 0163/65).
++ * Uses the real FB PA captured by start.s; no console state, no label match. */
++extern volatile uintptr_t cepheus_marks_fbpa;
++#define C166_BLK(px, col) do {                                                \
++	volatile uint32_t *fb166 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb166 >= 0x10000000ul) {                                \
++		for (unsigned int r166 = 0; r166 < 40; r166++) {                  \
++			volatile uint32_t *p166 = fb166 +                           \
++			    (1100u + r166) * 1080u + (px);                          \
++			for (unsigned int c166 = 0; c166 < 40; c166++)               \
++				p166[c166] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ #include <arm/cpu_data_internal.h>
+ #include <arm/misc_protos.h>
+ #include <pexpert/arm64/boot.h>
+@@ -1877,6 +1893,7 @@
+ 	 */
+ 	gVirtBase = args->virtBase;
+ 	cepheus_early_mark(0, "vm a: enter");
++	C166_BLK(60, 0xffff2020u);    /* 0166-R: arm_vm_init entry */
+ 	gPhysBase = args->physBase;
+ #if KASAN
+ 	real_phys_size = args->memSize + (shadow_ptop - shadow_pbase);
+@@ -1923,6 +1940,7 @@
+ 	cepheus_early_mark(12, "vm a4: early_random ok");
+ 	assert(physmap_slide < ARM64_PHYSMAP_SLIDE_RANGE);
+ 	cepheus_early_mark(1, "vm b: memparams ok");
++	C166_BLK(140, 0xffffa020u);   /* 0166-S: memparams ok */
+ 
+ 	physmap_base += physmap_slide;
+ 
+@@ -2002,6 +2020,7 @@
+ 	invalid_tte = (tt_entry_t *)alloc_ptpage(TRUE);
+ 	invalid_ttep = kvtophys((vm_offset_t)invalid_tte);
+ 	cepheus_early_mark(2, "vm c: bootpt ok");
++	C166_BLK(240, 0xffffff20u);   /* 0166-T: bootpt ok */
+ 	bzero(invalid_tte, ARM_PGBYTES);
+ 
+ 	/*
+@@ -2159,6 +2178,7 @@
+ 
+ 	arm_vm_prot_init(args);
+ 	cepheus_early_mark(7, "vm l: prot init ok");
++	C166_BLK(340, 0xff20ff20u);   /* 0166-U: prot init ok */
+ 
+ 	/*
+ 	 * Initialize the page tables for the low globals:
+@@ -2211,6 +2231,7 @@
+ 	cepheus_early_mark(9, "vm o: physmap init ok");
+ 	set_mmu_ttb_alternate(cpu_ttep & TTBR_BADDR_MASK);
+ 	cepheus_early_mark(9, "vm p: ttb alt ok");
++	C166_BLK(440, 0xff20ffffu);   /* 0166-V: ttb alt ok (pre switch) */
+ 
+ 	ml_enable_monitor();
+ 
+@@ -2283,6 +2304,7 @@
+ 	cpu_tte = (tt_entry_t*)(cpu_ttep);	/* 0123: low VA = PA */
+ 	invalid_tte = (tt_entry_t*)(phystokv(invalid_ttep));
+ 	cepheus_early_mark(10, "TTBR0 off; TLB flushed");
++	C166_BLK(540, 0xff2020ffu);   /* 0166-W: TTBR0 off (post switch) */
+ 
+ 	// From here on out, we're off the bootstrap translation tables.
+ 
+@@ -2376,8 +2398,10 @@
+ #endif
+ #endif
+ 	cepheus_early_mark(12, "calling pmap_bootstrap");
++	C166_BLK(640, 0xff8020ffu);   /* 0166-X: calling pmap_bootstrap */
+ 	pmap_bootstrap(dynamic_memory_begin);
+ 	cepheus_early_mark(13, "pmap_bootstrap done");
++	C166_BLK(740, 0xffff20ffu);   /* 0166-Y: pmap_bootstrap done */
+ 
+ 	disable_preemption();
+ 
+@@ -2441,6 +2465,7 @@
+ 	}
+ 	cepheus_early_mark(15, "io 0122: L1 loop done, pre stage14");
+ 	cepheus_early_mark(14, "early I/O page tables ready");
++	C166_BLK(840, 0xffffffffu);   /* 0166-Z: early IO page tables ready */
+ 
+ #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR)
+ 	/*
