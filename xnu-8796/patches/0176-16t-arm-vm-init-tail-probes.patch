@@ -1,0 +1,38 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -54,6 +54,21 @@
+ 			    (1100u + r166) * 1080u + (px);                          \
+ 			for (unsigned int c166 = 0; c166 < 40; c166++)               \
+ 				p166[c166] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++/* 0176: physical-write probe on FRESH row y=490, arm_vm_init tail.
++ * Reuses cepheus_marks_fbpa extern declared by 0166 above. */
++#define C176_BLK(px, col) do {                                                \
++	volatile uint32_t *fb176 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb176 >= 0x10000000ul) {                                \
++		for (unsigned int r176 = 0; r176 < 40; r176++) {                  \
++			volatile uint32_t *p176 = fb176 +                           \
++			    (490u + r176) * 1080u + (px);                           \
++			for (unsigned int c176 = 0; c176 < 40; c176++)               \
++				p176[c176] = (col);                                   \
+ 		}                                                                 \
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+@@ -2544,9 +2559,13 @@
+ #if XNU_MONITOR
+ 	pmap_static_allocations_done();
+ #endif
++	C176_BLK(60, 0xffff2020u);  /* 0176-AT: pmap_static_allocations_done returned */
+ 	first_avail = avail_start;
++	C176_BLK(140, 0xffffa020u); /* 0176-AU: first_avail set */
+ 	patch_low_glo_static_region(args->topOfKernelData, avail_start - args->topOfKernelData);
++	C176_BLK(240, 0xffffff20u); /* 0176-AV: low glo static region patched */
+ 	enable_preemption();
++	C176_BLK(340, 0xff20ff20u); /* 0176-AW: arm_vm_init return */
+ }
+ 
+ /*
