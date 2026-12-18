@@ -1,0 +1,91 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -363,6 +363,20 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0165: same physical write on a FRESH row y=1200 (no collision with 0163). */
++#define C165_BLK(px, col) do {                                                \
++	volatile uint32_t *fb165 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb165 >= 0x10000000ul) {                                \
++		for (unsigned int r165 = 0; r165 < 40; r165++) {                  \
++			volatile uint32_t *p165 = fb165 +                           \
++			    (1200u + r165) * 1080u + (px);                          \
++			for (unsigned int c165 = 0; c165 < 40; c165++)               \
++				p165[c165] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	/*
+ 	 * Two fat blocks above the assembly checkpoints, because "no text on
+ 	 * screen" still has two possible causes and a photo has to separate them.
+@@ -459,6 +473,7 @@
+ 
+ 	configure_misc_apple_boot_args();
+ 	configure_misc_apple_regs();
++	C165_BLK(60, 0xffff2020u);     /* 0165-H: before DEVELOPMENT stall */
+ 
+ #if (DEVELOPMENT || DEBUG)
+ 	unsigned long const *platform_stall_ptr = NULL;
+@@ -474,6 +489,7 @@
+ 	}
+ 
+ 	platform_stall_panic_or_spin(PLATFORM_STALL_XNU_LOCATION_ARM_INIT);
++	C165_BLK(140, 0xffffa020u);    /* 0165-I: after platform stall */
+ 
+ 	chosen = NULL; // Force a re-lookup later on since VM addresses are not final at this point
+ 	dt_entry_size = 0;
+@@ -512,6 +528,7 @@
+ #endif
+ 
+ 	ml_parse_cpu_topology();
++	C165_BLK(240, 0xffffff20u);    /* 0165-J: ml_parse_cpu_topology done */
+ 	cepheus_early_mark(3, "ml_parse_cpu_topology done");
+ 
+ 
+@@ -542,13 +559,16 @@
+ 	 * preemption level is not really meaningful for the bootstrap thread.
+ 	 */
+ 	thread->machine.preemption_count = 0;
++	C165_BLK(340, 0xff20ff20u);    /* 0165-K: thread_bootstrap done */
+ 	cpu_bootstrap();
++	C165_BLK(440, 0xff20ffffu);    /* 0165-L: cpu_bootstrap done */
+ 	cepheus_early_mark(4, "cpu_bootstrap done");
+ 
+ 	rtclock_early_init();
+ 
+ 	kernel_debug_string_early("kernel_startup_bootstrap");
+ 	kernel_startup_bootstrap();
++	C165_BLK(540, 0xff2020ffu);    /* 0165-M: kernel_startup_bootstrap done */
+ 	cepheus_early_mark(5, "kernel_startup_bootstrap done");
+ 
+ 	/*
+@@ -556,6 +576,7 @@
+ 	 */
+ 	cepheus_early_mark(9, "FINE pre timer_call_init");
+ 	timer_call_init();
++	C165_BLK(640, 0xff8020ffu);    /* 0165-N: timer_call_init done */
+ 	cepheus_early_mark(10, "FINE post timer_call_init");
+ 
+ 	cepheus_early_mark(11, "FINE pre cpu_init");
+@@ -564,6 +585,7 @@
+ 	cepheus_early_mark(6, "cpu_init done");
+ 	cepheus_early_mark(12, "FINE post cpu_init");
+ 	processor_bootstrap();
++	C165_BLK(740, 0xffff20ffu);    /* 0165-O: processor_bootstrap done */
+ 	cepheus_early_mark(13, "FINE post processor_bootstrap");
+ 
+ 	if (PE_parse_boot_argn("maxmem", &maxmem, sizeof(maxmem))) {
+@@ -611,8 +633,10 @@
+ 	__builtin_arm_wsr("pan", 1);
+ #endif  /* __ARM_PAN_AVAILABLE__ */
+ 
++	C165_BLK(840, 0xffffffffu);    /* 0165-P: about to enter arm_vm_init */
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
++	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
+ 	cepheus_early_mark(15, "arm_vm_init returned");
+ 
+ 	if (debug_boot_arg) {

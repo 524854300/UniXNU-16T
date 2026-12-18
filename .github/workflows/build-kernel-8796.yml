@@ -657,7 +657,8 @@ jobs:
             0161-16t-physical-milestones \
             0162-16t-entry-anchor \
             0163-16t-arm-init-video-bisect \
-            0164-16t-arm-init-postmark-bisect
+            0164-16t-arm-init-postmark-bisect \
+            0165-16t-arm-init-late-bisect
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
