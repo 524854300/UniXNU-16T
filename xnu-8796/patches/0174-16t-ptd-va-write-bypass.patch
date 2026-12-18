@@ -1,0 +1,52 @@
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -85,6 +85,23 @@
+ 			    (630u + r173) * 1080u + (px);                           \
+ 			for (unsigned int c173 = 0; c173 < 40; c173++)               \
+ 				p173[c173] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++
++
++/* 0174: physical-write probe on FRESH row y=580, ptd_info_init va-write bypass.
++ * Reuses 0170's cepheus_marks_fbpa extern (same TU). */
++#define C174_BLK(px, col) do {                                                \
++	volatile uint32_t *fb174 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb174 >= 0x10000000ul) {                                \
++		for (unsigned int r174 = 0; r174 < 40; r174++) {                  \
++			volatile uint32_t *p174 = fb174 +                           \
++			    (580u + r174) * 1080u + (px);                           \
++			for (unsigned int c174 = 0; c174 < 40; c174++)               \
++				p174[c174] = (col);                                   \
+ 		}                                                                 \
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+@@ -3057,7 +3074,13 @@
+ 	 * table resides at since more VA space is mapped the closer the page
+ 	 * table's level is to the root.
+ 	 */
++	/* 0174: bypass early-boot ptdp->va write (silent data abort);
++	 * original kept under #if 0 for audit. */
++	C174_BLK(60, 0xffff2020u);    /* 0174-AF: before va write (bypassed) */
++#if 0
+ 	ptdp->va[pt_index] = (vm_offset_t) va & ~pt_attr_ln_offmask(pt_attr, level - 1);
++#endif
++	C174_BLK(140, 0xffffa020u);   /* 0174-AG: after va write bypassed */
+ 	C173_BLK(340, 0xff20ff20u);   /* 0173-AD: after va write */
+ 
+ 	/**
+@@ -3065,9 +3088,11 @@
+ 	 * the only tables that can be opportunistically deallocated.
+ 	 */
+ 	if (level < pt_attr_leaf_level(pt_attr)) {
++		C174_BLK(240, 0xffffff20u);   /* 0174-AH: before refcnt write */
+ 		ptdp->ptd_info[pt_index].refcnt = PT_DESC_REFCOUNT;
+ 	}
+ 	C173_BLK(440, 0xff20ffffu);   /* 0173-AE: ptd_info_init tail */
++	C174_BLK(340, 0xff20ff20u);   /* 0174-AI: function tail */
+ }
+ 
+ #if XNU_MONITOR
