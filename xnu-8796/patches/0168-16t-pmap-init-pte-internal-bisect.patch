@@ -1,0 +1,51 @@
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -49,6 +49,22 @@
+ #include <kern/startup.h>
+ #include <kern/trustcache.h>
+ #include <arm64/cepheus_early.h>
++/* 0168: physical-write probe on FRESH row y=900, inside pmap_init_pte_page.
++ * Uses real FB PA captured by start.s; no console state, no label match. */
++extern volatile uintptr_t cepheus_marks_fbpa;
++#define C168_BLK(px, col) do {                                                \
++	volatile uint32_t *fb168 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb168 >= 0x10000000ul) {                                \
++		for (unsigned int r168 = 0; r168 < 40; r168++) {                  \
++			volatile uint32_t *p168 = fb168 +                           \
++			    (900u + r168) * 1080u + (px);                           \
++			for (unsigned int c168 = 0; c168 < 40; c168++)               \
++				p168[c168] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 
+ #include <os/overflow.h>
+ 
+@@ -6713,7 +6729,9 @@
+ 	boolean_t alloc_ptd)
+ {
+ 	pt_desc_t   *ptdp = NULL;
++	C168_BLK(60, 0xffff2020u);    /* 0168-K: function entry */
+ 	pv_entry_t **pvh = pai_to_pvh(pa_index(ml_static_vtop((vm_offset_t)pte_p)));
++	C168_BLK(140, 0xffffa020u);   /* 0168-L: after ml_static_vtop/pvh */
+ 
+ 	if (pvh_test_type(pvh, PVH_TYPE_NULL)) {
+ 		if (alloc_ptd) {
+@@ -6723,6 +6741,7 @@
+ 			 * bootstrap request, so we check for an existing PTD here.
+ 			 */
+ 			ptdp = ptd_alloc(pmap);
++			C168_BLK(240, 0xffffff20u);   /* 0168-M: after ptd_alloc */
+ 			if (ptdp == NULL) {
+ 				panic("%s: unable to allocate PTD", __func__);
+ 			}
+@@ -6741,6 +6760,7 @@
+ 	// below barrier ensures previous updates to the page are visible to PTW before
+ 	// it is linked to the PTE of previous level
+ 	__builtin_arm_dmb(DMB_ISHST);
++	C168_BLK(340, 0xff20ff20u);   /* 0168-N: before ptd_info_init */
+ 	ptd_info_init(ptdp, pmap, va, ttlevel, pte_p);
+ }
+ 
