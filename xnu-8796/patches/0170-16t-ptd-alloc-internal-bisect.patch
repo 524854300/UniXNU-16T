@@ -1,0 +1,61 @@
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -40,6 +40,22 @@
+ 
+ #include <arm/pmap/pmap_internal.h>
+ #include <arm64/cepheus_early.h>
++/* 0170: physical-write probe on FRESH row y=780, inside ptd_alloc chain.
++ * Uses real FB PA captured by start.s; no console state, no label match. */
++extern volatile uintptr_t cepheus_marks_fbpa;
++#define C170_BLK(px, col) do {                                                \
++	volatile uint32_t *fb170 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb170 >= 0x10000000ul) {                                \
++		for (unsigned int r170 = 0; r170 < 40; r170++) {                  \
++			volatile uint32_t *p170 = fb170 +                           \
++			    (780u + r170) * 1080u + (px);                           \
++			for (unsigned int c170 = 0; c170 < 40; c170++)               \
++				p170[c170] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 
+ static void
+ pdb0118_hex(uintptr_t v)
+@@ -2768,10 +2784,12 @@
+ 		/* Drop the lock while allocating pages since that can take a while. */
+ 		pmap_simple_unlock(&ptd_free_list_lock);
+ 
++		C170_BLK(140, 0xffffa020u);   /* 0170-R: before pages_alloc_zeroed */
+ 		if (pmap_pages_alloc_zeroed(&pa, PAGE_SIZE, PMAP_PAGES_ALLOCATE_NOWAIT) != KERN_SUCCESS) {
+ 			return NULL;
+ 		}
+ 		ptdp = (pt_desc_t *)phystokv(pa);
++		C170_BLK(240, 0xffffff20u);   /* 0170-S: after alloc+phystokv */
+ 
+ 		pmap_simple_lock(&ptd_free_list_lock);
+ 
+@@ -2878,12 +2896,14 @@
+ MARK_AS_PMAP_TEXT pt_desc_t*
+ ptd_alloc(pmap_t pmap)
+ {
++	C170_BLK(60, 0xffff2020u);    /* 0170-Q: ptd_alloc entry */
+ 	pt_desc_t *ptdp = ptd_alloc_unlinked();
+ 
+ 	if (ptdp == NULL) {
+ 		return NULL;
+ 	}
+ 
++	C170_BLK(340, 0xff20ff20u);   /* 0170-T: unlinked returned */
+ 	ptdp->pmap = pmap;
+ 	if (pmap != kernel_pmap) {
+ 		/**
+@@ -2896,6 +2916,7 @@
+ 	}
+ 
+ 	pmap_tt_ledger_credit(pmap, sizeof(*ptdp));
++	C170_BLK(440, 0xff20ffffu);   /* 0170-U: function tail */
+ 	return ptdp;
+ }
+ 
