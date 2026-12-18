@@ -1,0 +1,36 @@
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -1785,6 +1785,33 @@
+ 	add	x7, x7, EXT(cepheus_marks_fbpa)@pageoff
+ 	str	x6, [x7]
+ 	dsb	sy
++	/* 0162 anchor: bright-yellow block at fb(40,1300), 40x40.
++	 * Proven start.s physical V=P write (x20=boot_args PA). If this
++	 * shows but the 0161 milestone grid does not, the kernel reached
++	 * the C-world gate and died inside arm_init before its first mark. */
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lan262_skip
++	cbz	x7, Lan262_skip
++	mov	x11, #1300
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(40 * 4)
++	mov	w12, #0xff00
++	movk	w12, #0xffff, lsl #16      /* 0xffffff00 = bright yellow */
++	mov	x13, #40
++Lan262_row:
++	mov	x14, #40
++Lan262_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lan262_px
++	add	x6, x6, x7
++	sub	x6, x6, #(40 * 4)
++	subs	x13, x13, #1
++	b.ne	Lan262_row
++	dsb	sy
++Lan262_skip:
+ 	b		EXT(arm_init)
+ #endif
+ Ltrampoline:
