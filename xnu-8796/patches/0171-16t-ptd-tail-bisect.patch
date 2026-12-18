@@ -1,0 +1,45 @@
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -52,6 +52,22 @@
+ 			    (780u + r170) * 1080u + (px);                           \
+ 			for (unsigned int c170 = 0; c170 < 40; c170++)               \
+ 				p170[c170] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++
++/* 0171: physical-write probe on FRESH row y=730, ptd_alloc T->U tail.
++ * Reuses 0170's cepheus_marks_fbpa extern (same TU). */
++#define C171_BLK(px, col) do {                                                \
++	volatile uint32_t *fb171 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb171 >= 0x10000000ul) {                                \
++		for (unsigned int r171 = 0; r171 < 40; r171++) {                  \
++			volatile uint32_t *p171 = fb171 +                           \
++			    (730u + r171) * 1080u + (px);                           \
++			for (unsigned int c171 = 0; c171 < 40; c171++)               \
++				p171[c171] = (col);                                   \
+ 		}                                                                 \
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+@@ -2905,16 +2921,19 @@
+ 
+ 	C170_BLK(340, 0xff20ff20u);   /* 0170-T: unlinked returned */
+ 	ptdp->pmap = pmap;
++	C171_BLK(60, 0xffff2020u);    /* 0171-V: after ptdp->pmap write */
+ 	if (pmap != kernel_pmap) {
+ 		/**
+ 		 * We should never try to reclaim kernel pagetable pages in
+ 		 * pmap_page_reclaim(), so don't enter them into the list.
+ 		 */
+ 		pmap_simple_lock(&pt_pages_lock);
++		C171_BLK(140, 0xffffa020u);   /* 0171-W: non-kernel lock branch entered */
+ 		queue_enter(&pt_page_list, ptdp, pt_desc_t *, pt_page);
+ 		pmap_simple_unlock(&pt_pages_lock);
+ 	}
+ 
++	C171_BLK(240, 0xffffff20u);   /* 0171-X: before ledger credit bl */
+ 	pmap_tt_ledger_credit(pmap, sizeof(*ptdp));
+ 	C170_BLK(440, 0xff20ffffu);   /* 0170-U: function tail */
+ 	return ptdp;
