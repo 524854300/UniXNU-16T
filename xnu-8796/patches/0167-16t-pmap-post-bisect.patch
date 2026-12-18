@@ -1,0 +1,70 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2387,7 +2387,23 @@
+ 	 *    2MB + FrameBuffer size + 10MB for each 256MB segment
+ 	 */
+ 
++/* 0167: physical-write probe on FRESH row y=1000 (avoids 1100/1200/1300/1400).
++ * Uses real FB PA captured by start.s; no console state, no label match. */
++#define C167_BLK(px, col) do {                                                \
++	volatile uint32_t *fb167 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb167 >= 0x10000000ul) {                                \
++		for (unsigned int r167 = 0; r167 < 40; r167++) {                  \
++			volatile uint32_t *p167 = fb167 +                           \
++			    (1000u + r167) * 1080u + (px);                          \
++			for (unsigned int c167 = 0; c167 < 40; c167++)               \
++				p167[c167] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(15, "io 0122: post pmap, pre-loop");
++	C167_BLK(60, 0xffff2020u);    /* 0167-A: post pmap pre-loop */
+ 	mem_segments = (mem_size + 0x0FFFFFFF) >> 28;
+ 
+ 	va_l1 = dynamic_memory_begin;
+@@ -2397,6 +2413,7 @@
+ 
+ 	cpu_l1_tte = cpu_tte + ((va_l1 & ARM_TT_L1_INDEX_MASK) >> ARM_TT_L1_SHIFT);
+ 	cepheus_early_mark(15, "io 0122: L1 tte set");
++	C167_BLK(140, 0xffffa020u);   /* 0167-B: L1 tte set */
+ 
+ 	while (va_l1 < va_l1_end) {
+ 		va_l2 = va_l1;
+@@ -2409,8 +2426,10 @@
+ 		}
+ 
+ 		cepheus_early_mark(15, "io 0123: lowVA fix active");
++	C167_BLK(240, 0xffffff20u);   /* 0167-C: lowVA fix / L1 loop */
+ 		cpu_l2_tte = ((tt_entry_t *)((*cpu_l1_tte) & ARM_TTE_TABLE_MASK)) + ((va_l2 & ARM_TT_L2_INDEX_MASK) >> ARM_TT_L2_SHIFT);
+ 		cepheus_early_mark(15, "io 0122: post l2 phystokv");
++	C167_BLK(340, 0xff20ff20u);   /* 0167-D: post l2 phystokv */
+ 
+ 		while (va_l2 < va_l2_end) {
+ 			pt_entry_t *    ptp;
+@@ -2418,19 +2437,24 @@
+ 
+ 			/* Allocate a page and setup L3 Table TTE in L2 */
+ 			cepheus_early_mark(15, "io 0124: lowVA alloc active");
++	C167_BLK(440, 0xff20ffffu);   /* 0167-E: lowVA alloc / L2 loop */
+ 			ptp = (pt_entry_t *) alloc_ptpage(FALSE);	/* 0124: keep avail_start bump */
+ 			ptp_phys = avail_start - ARM_PGBYTES;	/* 0124: PA of this page */
+ 			ptp = (pt_entry_t *) ptp_phys;	/* 0124: LOW VA = PA (no kvtophys) */
+ 			cepheus_early_mark(15, "io 0124: post alloc lowVA");
++	C167_BLK(540, 0xff2020ffu);   /* 0167-F: post alloc lowVA */
+ 
+ 			bzero(ptp, ARM_PGBYTES);
+ 			cepheus_early_mark(15, "io 0122: post bzero");
++	C167_BLK(640, 0xff8020ffu);   /* 0167-G: post bzero */
+ 			cepheus_early_mark(15, "io 0125: init_pte staticVA");
+ 			pmap_init_pte_page(kernel_pmap, (pt_entry_t *)phystokv(ptp_phys), va_l2, 3, TRUE);
+ 			cepheus_early_mark(15, "io 0122: post init_pte");
++	C167_BLK(740, 0xffff20ffu);   /* 0167-H: post init_pte */
+ 
+ 			*cpu_l2_tte = (pa_to_tte(ptp_phys)) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | ARM_DYNAMIC_TABLE_XN;
+ 			cepheus_early_mark(15, "io 0122: post TTE write");
++	C167_BLK(840, 0xffffffffu);   /* 0167-I: post TTE write */
+ 
+ 			va_l2 += ARM_TT_L2_SIZE;
+ 			cpu_l2_tte++;
