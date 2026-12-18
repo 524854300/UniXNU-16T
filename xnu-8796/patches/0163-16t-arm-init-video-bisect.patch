@@ -1,0 +1,47 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -348,6 +348,21 @@
+ 	unsigned int dt_entry_size = 0;
+ 
+ #if defined(CEPHEUS)
++/* 0163: physical-write probe using the real FB PA captured by start.s. */
++extern volatile uintptr_t cepheus_marks_fbpa;
++#define C163_BLK(px, col) do {                                                \
++	volatile uint32_t *fb163 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb163 >= 0x10000000ul) {                               \
++		for (unsigned int r163 = 0; r163 < 40; r163++) {                  \
++			volatile uint32_t *p163 = fb163 +                           \
++			    (1300u + r163) * 1080u + (px);                          \
++			for (unsigned int c163 = 0; c163 < 40; c163++)               \
++				p163[c163] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	/*
+ 	 * Two fat blocks above the assembly checkpoints, because "no text on
+ 	 * screen" still has two possible causes and a photo has to separate them.
+@@ -373,6 +388,7 @@
+ 	 * Both        => arm_init()'s first statements ran and the framebuffer
+ 	 *                record is usable, so whatever dies next dies later.
+ 	 */
++	C163_BLK(700, 0xff00ffffu);   /* 0163-A: entered arm_init C world */
+ 	{
+ 		uint32_t fb = cepheus_fb_base;
+ 		uint32_t stride = cepheus_fb_row_bytes / sizeof(uint32_t);
+@@ -400,12 +416,14 @@
+ 	}
+ 	/* Nothing below may be hoisted above the blocks: this is the barrier. */
+ 	__asm__ volatile("" ::: "memory");
++	C163_BLK(800, 0xffff00ffu);   /* 0163-B: about to call cepheus_early_video */
+ 	/*
+ 	 * Point the C-side marks and panics at the same surface, still without
+ 	 * touching args.
+ 	 */
+ 	cepheus_early_video((uintptr_t)cepheus_fb_base, cepheus_fb_row_bytes,
+ 	    cepheus_fb_width, cepheus_fb_height);
++	C163_BLK(900, 0xffbfff00u);   /* 0163-C: cepheus_early_video returned */
+ #endif
+ 	/* Raw boot_args quads; the implementation lives in cepheus_early.c. */
+ extern void cepheus_early_boot_dump(const volatile void *p, const char *tag);

@@ -655,7 +655,8 @@ jobs:
             0159-16t-c-console-bss-init \
             0160-16t-video-base-64bit \
             0161-16t-physical-milestones \
-            0162-16t-entry-anchor
+            0162-16t-entry-anchor \
+            0163-16t-arm-init-video-bisect
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
