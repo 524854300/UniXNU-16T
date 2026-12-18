@@ -1,0 +1,59 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -42,6 +42,21 @@
+ #include <arm64/proc_reg.h>
+ #include <arm64/lowglobals.h>
+ #include <arm64/cepheus_early.h>
++/* 0175: physical-write probe on FRESH row y=530, arm_vm_init loop2.
++ * Reuses cepheus_marks_fbpa declared by patch 0167 in this file. */
++#define C175_BLK(px, col) do {                                                \
++	volatile uint32_t *fb175 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb175 >= 0x10000000ul) {                                \
++		for (unsigned int r175 = 0; r175 < 40; r175++) {                  \
++			volatile uint32_t *p175 = fb175 +                           \
++			    (530u + r175) * 1080u + (px);                           \
++			for (unsigned int c175 = 0; c175 < 40; c175++)               \
++				p175[c175] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ #include <arm/cpu_data_internal.h>
+ #include <arm/misc_protos.h>
+ #include <pexpert/arm64/boot.h>
+@@ -2464,6 +2479,7 @@
+ 		cpu_l1_tte++;
+ 	}
+ 	cepheus_early_mark(15, "io 0122: L1 loop done, pre stage14");
++	C175_BLK(60, 0xffff2020u);   /* 0175-AJ: loop1 done */
+ 	cepheus_early_mark(14, "early I/O page tables ready");
+ 
+ #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR)
+@@ -2484,6 +2500,7 @@
+ 	init_ptpages(cpu_tte, KERNEL_PMAP_HEAP_RANGE_START & ~ARM_TT_L1_OFFMASK, VM_MAX_KERNEL_ADDRESS, FALSE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
+ #endif
+ #endif // defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR)
++	C175_BLK(140, 0xffffa020u);  /* 0175-AK: init_ptpages done */
+ 
+ 	/*
+ 	 * Initialize l3 page table pages :
+@@ -2508,6 +2525,7 @@
+ 		cepheus_early_mark(15, "io 0124: loop2 pre l2 lowVA");
+ 		cpu_l2_tte = ((tt_entry_t *)((*cpu_l1_tte) & ARM_TTE_TABLE_MASK)) + ((va_l2 & ARM_TT_L2_INDEX_MASK) >> ARM_TT_L2_SHIFT);
+ 		cepheus_early_mark(15, "io 0124: loop2 post l2 lowVA");
++		C175_BLK(240, 0xffffff20u);  /* 0175-AL: loop2 l2 tte set */
+ 
+ 		while (va_l2 < va_l2_end) {
+ 			pt_entry_t *    ptp;
+@@ -2520,8 +2538,10 @@
+ 
+ 			bzero(ptp, ARM_PGBYTES);
+ 			cepheus_early_mark(15, "io 0124: loop2 post bzero lowVA");
++			C175_BLK(340, 0xff20ff20u);  /* 0175-AM: before loop2 init_pte */
+ 			cepheus_early_mark(15, "io 0125: loop2 init_pte staticVA");
+ 			pmap_init_pte_page(kernel_pmap, (pt_entry_t *)phystokv(ptp_phys), va_l2, 3, TRUE);
++			C175_BLK(440, 0xff20ffffu);  /* 0175-AN: after loop2 init_pte */
+ 
+ 			*cpu_l2_tte = (pa_to_tte(ptp_phys)) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | ARM_DYNAMIC_TABLE_XN;
+ 
