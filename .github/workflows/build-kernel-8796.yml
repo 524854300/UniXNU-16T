@@ -669,7 +669,8 @@ jobs:
             0173-16t-ptd-info-init-assert-bypass \
             0174-16t-ptd-va-write-bypass \
             0175-16t-pmap-static-alloc-probes \
-            0176-16t-arm-vm-init-tail-probes
+            0176-16t-arm-vm-init-tail-probes \
+            0177-16t-arm-init-post-vm-init-probes
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

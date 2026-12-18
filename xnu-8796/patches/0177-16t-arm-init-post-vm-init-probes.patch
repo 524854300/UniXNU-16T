@@ -1,0 +1,50 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -606,9 +606,25 @@
+ 	__builtin_arm_wsr("pan", 1);
+ #endif  /* __ARM_PAN_AVAILABLE__ */
+ 
++/* 0177: physical-write probe on FRESH row y=450, arm_init post-arm_vm_init.
++ * Reuses cepheus_marks_fbpa extern declared by 0163 above. */
++#define C177_BLK(px, col) do {                                                \
++	volatile uint32_t *fb177 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb177 >= 0x10000000ul) {                                \
++		for (unsigned int r177 = 0; r177 < 40; r177++) {                  \
++			volatile uint32_t *p177 = fb177 +                           \
++			    (450u + r177) * 1080u + (px);                           \
++			for (unsigned int c177 = 0; c177 < 40; c177++)               \
++				p177[c177] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	cepheus_early_mark(15, "arm_vm_init returned");
++	C177_BLK(60, 0xffff2020u);  /* 0177-AX: arm_vm_init returned */
+ 
+ 	if (debug_boot_arg) {
+ 		patch_low_glo();
+@@ -622,8 +638,10 @@
+ 
+ 	/* Setup debugging output. */
+ 	cepheus_early_mark(16, "calling serial_init");
++	C177_BLK(140, 0xffffa020u); /* 0177-AY: before serial_init */
+ 	const unsigned int serial_exists = serial_init();
+ 	cepheus_early_mark(19, "serial_init returned");
++	C177_BLK(240, 0xffffff20u); /* 0177-AZ: serial_init returned */
+ 	/*
+ 	 * framebuffer serial console is registered: hand the screen over now.
+ 	 * Leaving the early console on would keep painting its own text grid over
+@@ -632,8 +650,10 @@
+ 	if (serial_exists) {
+ 		cepheus_early_disable();
+ 	}
++	C177_BLK(340, 0xff20ff20u); /* 0177-BA: early console disabled */
+ 	kernel_startup_initialize_upto(STARTUP_SUB_KPRINTF);
+ 	kprintf("kprintf initialized\n");
++	C177_BLK(440, 0xff20ffffu); /* 0177-BB: kprintf initialized */
+ 
+ 	serialmode = 0;
+ 	if (PE_parse_boot_argn("serial", &serialmode, sizeof(serialmode))) {
