@@ -1,11 +1,11 @@
 --- a/osfmk/arm64/arm_vm_init.c
 +++ b/osfmk/arm64/arm_vm_init.c
-@@ -42,6 +42,21 @@
- #include <arm64/proc_reg.h>
- #include <arm64/lowglobals.h>
- #include <arm64/cepheus_early.h>
+@@ -2463,7 +2463,23 @@
+ 		va_l1 = va_l2_end;
+ 		cpu_l1_tte++;
+ 	}
 +/* 0175: physical-write probe on FRESH row y=530, arm_vm_init loop2.
-+ * Reuses cepheus_marks_fbpa declared by patch 0167 in this file. */
++ * Defined locally to avoid fragile include-block context. */
 +#define C175_BLK(px, col) do {                                                \
 +	volatile uint32_t *fb175 =                                            \
 +	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
@@ -19,12 +19,6 @@
 +		__asm__ volatile("dsb sy" ::: "memory");                          \
 +	}                                                                      \
 +} while (0)
- #include <arm/cpu_data_internal.h>
- #include <arm/misc_protos.h>
- #include <pexpert/arm64/boot.h>
-@@ -2464,6 +2479,7 @@
- 		cpu_l1_tte++;
- 	}
  	cepheus_early_mark(15, "io 0122: L1 loop done, pre stage14");
 +	C175_BLK(60, 0xffff2020u);   /* 0175-AJ: loop1 done */
  	cepheus_early_mark(14, "early I/O page tables ready");
