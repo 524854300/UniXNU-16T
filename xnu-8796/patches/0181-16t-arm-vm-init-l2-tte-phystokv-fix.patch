@@ -1,0 +1,20 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2466,7 +2466,7 @@
+ 
+ 		cepheus_early_mark(15, "io 0123: lowVA fix active");
+ 	C167_BLK(240, 0xffffff20u);   /* 0167-C: lowVA fix / L1 loop */
+-		cpu_l2_tte = ((tt_entry_t *)((*cpu_l1_tte) & ARM_TTE_TABLE_MASK)) + ((va_l2 & ARM_TT_L2_INDEX_MASK) >> ARM_TT_L2_SHIFT);
++		cpu_l2_tte = ((tt_entry_t *)phystokv((*cpu_l1_tte) & ARM_TTE_TABLE_MASK)) + ((va_l2 & ARM_TT_L2_INDEX_MASK) >> ARM_TT_L2_SHIFT); /* 0181: restore phystokv (0123/0124 lowVA bug) */
+ 		cepheus_early_mark(15, "io 0122: post l2 phystokv");
+ 	C167_BLK(340, 0xff20ff20u);   /* 0167-D: post l2 phystokv */
+ 
+@@ -2546,7 +2546,7 @@
+ 		}
+ 
+ 		cepheus_early_mark(15, "io 0124: loop2 pre l2 lowVA");
+-		cpu_l2_tte = ((tt_entry_t *)((*cpu_l1_tte) & ARM_TTE_TABLE_MASK)) + ((va_l2 & ARM_TT_L2_INDEX_MASK) >> ARM_TT_L2_SHIFT);
++		cpu_l2_tte = ((tt_entry_t *)phystokv((*cpu_l1_tte) & ARM_TTE_TABLE_MASK)) + ((va_l2 & ARM_TT_L2_INDEX_MASK) >> ARM_TT_L2_SHIFT); /* 0181: restore phystokv (0123/0124 lowVA bug) */
+ 		cepheus_early_mark(15, "io 0124: loop2 post l2 lowVA");
+ 
+ 		while (va_l2 < va_l2_end) {
