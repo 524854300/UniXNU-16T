@@ -1,0 +1,58 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -679,6 +679,21 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0180: physical-write probe on FRESH row y=350, NEW x columns 500..860.
++ * Reuses cepheus_marks_fbpa extern declared by 0163 above. */
++#define C180_BLK(px, col) do {                                                \
++	volatile uint32_t *fb180 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb180 >= 0x10000000ul) {                                \
++		for (unsigned int r180 = 0; r180 < 40; r180++) {                  \
++			volatile uint32_t *p180 = fb180 +                           \
++			    (350u + r180) * 1080u + (px);                           \
++			for (unsigned int c180 = 0; c180 < 40; c180++)               \
++				p180[c180] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
+@@ -783,23 +798,30 @@
+ 	ml_map_cpu_pio();
+ 	C178_BLK(440, 0xff20ffffu); /* 0178-BG: ml_map_cpu_pio returned */
+ 	C179_BLK(340, 0xff20ff20u); /* 0179-BM: ml_map_cpu_pio returned */
++	C180_BLK(500, 0xffff2020u); /* 0180-BN: before configure_late_apple_regs */
+ 
+ #if APPLE_ARM64_ARCH_FAMILY
+ 	configure_late_apple_regs();
+ #endif
+-
+-#endif
+-
++	C180_BLK(560, 0xffffa020u); /* 0180-BO: configure_late_apple_regs returned */
++
++#endif
++
++	C180_BLK(620, 0xffffff20u); /* 0180-BP: before cpu_timebase_init */
+ 	cpu_timebase_init(TRUE);
+ 	C178_BLK(540, 0xff2020ffu); /* 0178-BH: cpu_timebase_init returned */
++	C180_BLK(680, 0xff20ff20u); /* 0180-BQ: cpu_timebase_init returned */
+ 
+ #if KPERF
+ 	/* kptimer_curcpu_up() must be called after cpu_timebase_init */
+ 	kptimer_curcpu_up();
+ #endif /* KPERF */
++	C180_BLK(740, 0xff20ffffu); /* 0180-BR: kptimer_curcpu_up returned */
+ 
+ 	PE_init_cpu();
++	C180_BLK(800, 0xff2020ffu); /* 0180-BS: PE_init_cpu returned */
+ 	fiq_context_init(TRUE);
++	C180_BLK(860, 0xff8020ffu); /* 0180-BT: fiq_context_init returned */
+ 
+ 
+ #if HIBERNATION
