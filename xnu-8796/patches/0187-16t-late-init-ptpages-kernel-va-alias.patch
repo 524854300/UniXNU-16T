@@ -16,7 +16,7 @@
 +	/* 0187: pmap_bootstrap is complete; physmap is now valid.  Use a kernel-VA
 +	 * alias for the LATE init_ptpages calls only.  The 0123 raw-PA cpu_tte is
 +	 * still required by early boot (0186 global phystokv regressed to 0122). */
-+	t_entry_t *cpu_tte_late = (tt_entry_t *)(phystokv(cpu_ttep));
++	tt_entry_t *cpu_tte_late = (tt_entry_t *)(phystokv(cpu_ttep));
  
  #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR)
  	/*
