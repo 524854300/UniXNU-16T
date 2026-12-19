@@ -1,0 +1,42 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -664,6 +664,21 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0179: physical-write probe on FRESH row y=380, arm_init dead zone 740-746.
++ * Reuses cepheus_marks_fbpa extern declared by 0163 above. */
++#define C179_BLK(px, col) do {                                                \
++	volatile uint32_t *fb179 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb179 >= 0x10000000ul) {                                \
++		for (unsigned int r179 = 0; r179 < 40; r179++) {                  \
++			volatile uint32_t *p179 = fb179 +                           \
++			    (380u + r179) * 1080u + (px);                           \
++			for (unsigned int c179 = 0; c179 < 40; c179++)               \
++				p179[c179] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
+@@ -757,13 +772,17 @@
+ 	C178_BLK(340, 0xff20ff20u); /* 0178-BF: PE_init_platform(TRUE) returned */
+ 
+ #if __arm64__
++	C179_BLK(60, 0xffff2020u);  /* 0179-BJ: entered arm_init dead zone */
+ 	extern bool cpu_config_correct;
+ 	if (!cpu_config_correct) {
++		C179_BLK(140, 0xffffa020u); /* 0179-BK: cpu_config_correct=FALSE -> panic branch */
+ 		panic("The cpumask=N boot arg cannot be used together with cpus=N, and the boot CPU must be enabled");
+ 	}
+ 
++	C179_BLK(240, 0xffffff20u); /* 0179-BL: cpu_config_correct check passed */
+ 	ml_map_cpu_pio();
+ 	C178_BLK(440, 0xff20ffffu); /* 0178-BG: ml_map_cpu_pio returned */
++	C179_BLK(340, 0xff20ff20u); /* 0179-BM: ml_map_cpu_pio returned */
+ 
+ #if APPLE_ARM64_ARCH_FAMILY
+ 	configure_late_apple_regs();

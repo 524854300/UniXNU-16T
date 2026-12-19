@@ -671,7 +671,8 @@ jobs:
             0175-16t-pmap-static-alloc-probes \
             0176-16t-arm-vm-init-tail-probes \
             0177-16t-arm-init-post-vm-init-probes \
-            0178-16t-arm-init-tail-probes
+            0178-16t-arm-init-tail-probes \
+            0179-16t-arm-init-deadzone-fine
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
