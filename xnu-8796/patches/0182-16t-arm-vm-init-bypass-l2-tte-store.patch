@@ -1,0 +1,14 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2491,7 +2491,11 @@
+ 			cepheus_early_mark(15, "io 0122: post init_pte");
+ 	C167_BLK(740, 0xffff20ffu);   /* 0167-H: post init_pte */
+ 
++#if 1  /* 0182: TEMP BYPASS to confirm this store is the death point */
++			/* 0182: *cpu_l2_tte store bypassed; if 0167-I appears, store was the fault. */
++#else
+ 			*cpu_l2_tte = (pa_to_tte(ptp_phys)) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | ARM_DYNAMIC_TABLE_XN;
++#endif
+ 			cepheus_early_mark(15, "io 0122: post TTE write");
+ 	C167_BLK(840, 0xffffffffu);   /* 0167-I: post TTE write */
+ 
