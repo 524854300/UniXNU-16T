@@ -1,0 +1,57 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -88,6 +88,34 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0185: physical-write probe on FRESH row y=180, init_ptpages late-call internals.
++ * Reuses cepheus_marks_fbpa extern declared by 0166 above. */
++#define C185_BLK(px, col) do {                                                \
++	volatile uint32_t *fb185 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb185 >= 0x10000000ul) {                                \
++		for (unsigned int r185 = 0; r185 < 40; r185++) {                  \
++			volatile uint32_t *p185 = fb185 +                           \
++			    (180u + r185) * 1080u + (px);                           \
++			for (unsigned int c185 = 0; c185 < 40; c185++)               \
++				p185[c185] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++#define C185_CLR() do {                                                       \
++	volatile uint32_t *fb185c =                                           \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb185c >= 0x10000000ul) {                              \
++		for (unsigned int r185c = 0; r185c < 40; r185c++) {              \
++			volatile uint32_t *p185c = fb185c +                         \
++			    (180u + r185c) * 1080u + 100u;                          \
++			for (unsigned int c185c = 0; c185c < 440; c185c++)           \
++				p185c[c185c] = 0xff000000u;                           \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ #include <arm/cpu_data_internal.h>
+ #include <arm/misc_protos.h>
+ #include <pexpert/arm64/boot.h>
+@@ -1875,9 +1903,19 @@
+ 	while (start < end) {
+ 		if (*l1_tte == ARM_TTE_EMPTY) {
+ 			/* Allocate a page and setup L1 Table TTE in L1 */
++			if (!static_map && end == VM_MAX_KERNEL_ADDRESS) {
++				C185_CLR();   /* 0185: clear y180 row each iter */
++				C185_BLK(100, 0xffff2020u);   /* 0185-CA: entered if, before alloc */
++			}
+ 			ptpage_vaddr = alloc_ptpage(static_map);
++			if (!static_map && end == VM_MAX_KERNEL_ADDRESS)
++				C185_BLK(200, 0xffffa020u);   /* 0185-CB: alloc_ptpage returned */
+ 			*l1_tte = (kvtophys(ptpage_vaddr) & ARM_TTE_TABLE_MASK) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | table_attrs;
++			if (!static_map && end == VM_MAX_KERNEL_ADDRESS)
++				C185_BLK(300, 0xffffff20u);   /* 0185-CC: kvtophys+str done */
+ 			bzero((void *)ptpage_vaddr, ARM_PGBYTES);
++			if (!static_map && end == VM_MAX_KERNEL_ADDRESS)
++				C185_BLK(400, 0xff20ff20u);   /* 0185-CD: bzero done */
+ 		}
+ 
+ 		if ((start + ARM_TT_L1_SIZE) < start) {
