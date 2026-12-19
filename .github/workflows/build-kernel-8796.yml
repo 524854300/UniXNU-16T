@@ -675,7 +675,8 @@ jobs:
             0179-16t-arm-init-deadzone-fine \
             0180-16t-arm-init-late-tail-fine \
             0181-16t-arm-vm-init-l2-tte-phystokv-fix \
-            0182-16t-arm-vm-init-bypass-l2-tte-store
+            0182-16t-arm-vm-init-bypass-l2-tte-store \
+            0183-16t-arm-vm-init-bypass-loop2-tte-store
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

@@ -1,0 +1,14 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2567,7 +2567,11 @@
+ 			cepheus_early_mark(15, "io 0125: loop2 init_pte staticVA");
+ 			pmap_init_pte_page(kernel_pmap, (pt_entry_t *)phystokv(ptp_phys), va_l2, 3, TRUE);
+ 
++#if 1  /* 0183: TEMP BYPASS loop2 *cpu_l2_tte store (loop1 already bypassed in 0182) */
++			/* 0183: loop2 TTE store bypassed; if y490 (0176-AT) appears, both stores were the block. */
++#else
+ 			*cpu_l2_tte = (pa_to_tte(ptp_phys)) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | ARM_DYNAMIC_TABLE_XN;
++#endif
+ 
+ 			va_l2 += ARM_TT_L2_SIZE;
+ 			cpu_l2_tte++;
