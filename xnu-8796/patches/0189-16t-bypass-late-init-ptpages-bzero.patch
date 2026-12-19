@@ -1,0 +1,17 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1920,7 +1920,13 @@
+ 			}
+ 			if (!static_map && end == VM_MAX_KERNEL_ADDRESS)
+ 				C185_BLK(300, 0xffffff20u);   /* 0185-CC: kvtophys+str done */
+-			bzero((void *)ptpage_vaddr, ARM_PGBYTES);
++			/* 0189: bypass late bzero too (late store already bypassed by 0188);
++			 * early static_map bzero stays intact. */
++			if (static_map || end != VM_MAX_KERNEL_ADDRESS) {
++				bzero((void *)ptpage_vaddr, ARM_PGBYTES);
++			} else {
++				/* 0189 late bzero bypassed: if CD/BV appear, bzero was fault. */
++			}
+ 			if (!static_map && end == VM_MAX_KERNEL_ADDRESS)
+ 				C185_BLK(400, 0xff20ff20u);   /* 0185-CD: bzero done */
+ 		}

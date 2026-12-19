@@ -681,7 +681,8 @@ jobs:
             0185-16t-init-ptpages-internal-probes \
             0186-16t-restore-cpu-tte-kernel-va \
             0187-16t-late-init-ptpages-kernel-va-alias \
-            0188-16t-bypass-late-init-ptpages-l1-tte-store
+            0188-16t-bypass-late-init-ptpages-l1-tte-store \
+            0189-16t-bypass-late-init-ptpages-bzero
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
