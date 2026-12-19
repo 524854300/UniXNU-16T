@@ -1,0 +1,41 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2369,7 +2369,7 @@
+ 	kva_active = TRUE;
+ 	cepheus_early_mark(8, "vm w4: post kva_active");
+ 	// global table pointers may need to be different due to physical aperture remapping
+-	cpu_tte = (tt_entry_t*)(phystokv(cpu_ttep));	/* 0186: restore kernel VA for late init_ptpages (0123 lowVA raw-PA caused high-index L1 TTE store fault) */
++	cpu_tte = (tt_entry_t*)(cpu_ttep);	/* 0123: low VA = PA; 0187: keep for early boot, late calls use cpu_tte_late */
+ 	invalid_tte = (tt_entry_t*)(phystokv(invalid_ttep));
+ 	cepheus_early_mark(10, "TTBR0 off; TLB flushed");
+ 	C166_BLK(540, 0xff2020ffu);   /* 0166-W: TTBR0 off (post switch) */
+@@ -2563,6 +2563,10 @@
+ 	cepheus_early_mark(14, "early I/O page tables ready");
+ 	C166_BLK(840, 0xffffffffu);   /* 0166-Z: early IO page tables ready */
+ 	C184_BLK(100, 0xffff2020u);   /* 0184-BU: loop1 done, before init_ptpages */
++	/* 0187: pmap_bootstrap is complete; physmap is now valid.  Use a kernel-VA
++	 * alias for the LATE init_ptpages calls only.  The 0123 raw-PA cpu_tte is
++	 * still required by early boot (0186 global phystokv regressed to 0122). */
++	t_entry_t *cpu_tte_late = (tt_entry_t *)(phystokv(cpu_ttep));
+ 
+ #if defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR)
+ 	/*
+@@ -2571,15 +2575,15 @@
+ 	 * the heap L1 allocations here.
+ 	 */
+ #if defined(ARM_LARGE_MEMORY)
+-	init_ptpages(cpu_tte, KERNEL_PMAP_HEAP_RANGE_START & ~ARM_TT_L1_OFFMASK, VM_MAX_KERNEL_ADDRESS, FALSE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
++	init_ptpages(cpu_tte_late, KERNEL_PMAP_HEAP_RANGE_START & ~ARM_TT_L1_OFFMASK, VM_MAX_KERNEL_ADDRESS, FALSE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
+ #else // defined(ARM_LARGE_MEMORY)
+ 	va_l1 = VM_MIN_KERNEL_ADDRESS & ~ARM_TT_L1_OFFMASK;
+-	init_ptpages(cpu_tte, VM_MIN_KERNEL_ADDRESS & ~ARM_TT_L1_OFFMASK, VM_MAX_KERNEL_ADDRESS, FALSE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
++	init_ptpages(cpu_tte_late, VM_MIN_KERNEL_ADDRESS & ~ARM_TT_L1_OFFMASK, VM_MAX_KERNEL_ADDRESS, FALSE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
+ #endif // defined(ARM_LARGE_MEMORY)
+ #else
+ #if defined(ARM_LARGE_MEMORY)
+ 	/* For large memory systems with no KTRR/CTRR such as virtual machines */
+-	init_ptpages(cpu_tte, KERNEL_PMAP_HEAP_RANGE_START & ~ARM_TT_L1_OFFMASK, VM_MAX_KERNEL_ADDRESS, FALSE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
++	init_ptpages(cpu_tte_late, KERNEL_PMAP_HEAP_RANGE_START & ~ARM_TT_L1_OFFMASK, VM_MAX_KERNEL_ADDRESS, FALSE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
+ #endif
+ #endif // defined(KERNEL_INTEGRITY_KTRR) || defined(KERNEL_INTEGRITY_CTRR)
+ 
