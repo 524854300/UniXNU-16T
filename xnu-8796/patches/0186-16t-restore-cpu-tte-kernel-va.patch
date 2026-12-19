@@ -1,0 +1,11 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2369,7 +2369,7 @@
+ 	kva_active = TRUE;
+ 	cepheus_early_mark(8, "vm w4: post kva_active");
+ 	// global table pointers may need to be different due to physical aperture remapping
+-	cpu_tte = (tt_entry_t*)(cpu_ttep);	/* 0123: low VA = PA */
++	cpu_tte = (tt_entry_t*)(phystokv(cpu_ttep));	/* 0186: restore kernel VA for late init_ptpages (0123 lowVA raw-PA caused high-index L1 TTE store fault) */
+ 	invalid_tte = (tt_entry_t*)(phystokv(invalid_ttep));
+ 	cepheus_early_mark(10, "TTBR0 off; TLB flushed");
+ 	C166_BLK(540, 0xff2020ffu);   /* 0166-W: TTBR0 off (post switch) */

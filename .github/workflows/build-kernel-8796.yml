@@ -678,7 +678,8 @@ jobs:
             0182-16t-arm-vm-init-bypass-l2-tte-store \
             0183-16t-arm-vm-init-bypass-loop2-tte-store \
             0184-16t-arm-vm-init-loop2-probes \
-            0185-16t-init-ptpages-internal-probes
+            0185-16t-init-ptpages-internal-probes \
+            0186-16t-restore-cpu-tte-kernel-va
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
