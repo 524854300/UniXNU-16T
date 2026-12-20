@@ -696,7 +696,8 @@ jobs:
             0200-16t-post-configure-late-regs-probe \
             0201-16t-bypass-dram-size-probe \
             0202-16t-dram-size-bypass-fine-probe \
-            0203-16t-isolated-dram-tail-probe
+            0203-16t-isolated-dram-tail-probe \
+            0204-16t-bypass-early-random
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

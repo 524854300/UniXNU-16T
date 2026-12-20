@@ -1,0 +1,46 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -735,6 +735,20 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0204: fresh isolated row y850 (clear gap in the UEFI color-card grid). */
++#define C184_BLK(px, col) do {                                                \
++	volatile uint32_t *fb184 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb184 >= 0x10000000ul) {                                \
++		for (unsigned int r184 = 0; r184 < 40; r184++) {                  \
++			volatile uint32_t *p184 = fb184 +                           \
++			    (850u + r184) * 1080u + (px);                           \
++			for (unsigned int c184 = 0; c184 < 40; c184++)               \
++				p184[c184] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
+@@ -993,13 +1007,21 @@
+ 	 * function, we do not risk failing the check even though
+ 	 * we mutate the guard word during execution.
+ 	 */
+-	__stack_chk_guard = (unsigned long)early_random();
++	/* 0204: early_random() is the dead point isolated by 0203 photo.
++	 * 0203: PK(x440 cyan) out, but PL(x540)/PM(x640) dark, and the only
++	 * code between them is this early_random() call. Bypass it with a
++	 * fixed nonzero guard so we can confirm machine_startup is reached. */
++	__stack_chk_guard = 0x5A5A5A5A5A5A5A5A5AUL; /* 0204: bypass early_random() */
+ 	/* Zero a byte of the protector to guard
+ 	 * against string vulnerabilities
+ 	 */
+ 	__stack_chk_guard &= ~(0xFFULL << 8);
++	/* 0204-CA: early_random bypassed, stack guard set (y850 x60 magenta) */
++	C184_BLK(60, 0xffff20ffu);
+ 	/* 0201-PL: stack protector guard initialized (y730 x540 blue) */
+ 	C182_BLK(540, 0xff2020ffu);
++	/* 0204-CB: about to enter machine_startup (y850 x140 white) */
++	C184_BLK(140, 0xffffffffu);
+ 	/* 0201-PM: about to enter machine_startup (y730 x640 magenta) */
+ 	C182_BLK(640, 0xffff20ffu);
+ 	machine_startup(args);
