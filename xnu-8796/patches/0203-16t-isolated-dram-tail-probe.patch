@@ -1,0 +1,61 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -721,6 +721,20 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0203: fresh isolated row y770 (no overlap with C181/C182 or UEFI cards). */
++#define C183_BLK(px, col) do {                                                \
++	volatile uint32_t *fb183 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb183 >= 0x10000000ul) {                                \
++		for (unsigned int r183 = 0; r183 < 40; r183++) {                  \
++			volatile uint32_t *p183 = fb183 +                           \
++			    (770u + r183) * 1080u + (px);                           \
++			for (unsigned int c183 = 0; c183 < 40; c183++)               \
++				p183[c183] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
+@@ -938,6 +952,8 @@
+ 	C182_BLK(140, 0xffffa020u);
+ 	/* 0202-PN: after dram-base, before bypass block (y730 x740 yellow) */
+ 	C182_BLK(740, 0xffffff20u);
++	/* 0203-CA: reached bypass block, isolated row (y770 x60 red) */
++	C183_BLK(60, 0xffff2020u);
+ 
+ 	/* 0201: bypass SecureDTGetProperty("dram-size") which hangs on 16T.
+ 	 * iBoot panic text reported DRAM size 0x20000000 (512 MB). */
+@@ -947,20 +963,28 @@
+ 		dt_entry_size = sizeof(fallback_dram_size);
+ 		cepheus_early_mark(22, "0201 dram-size bypass reached");
+ 	}
++	/* 0203-CB: bypass block completed (y770 x140 orange) */
++	C183_BLK(140, 0xffffa020u);
+ 	/* 0202-PO: bypass block completed (y730 x840 cyan) */
+ 	C182_BLK(840, 0xff20ffffu);
+ 	/* 0201-PI: dram-size bypassed (y730 x240 yellow) */
+ 	C182_BLK(240, 0xffffff20u);
++	/* 0203-CC: PI written (y770 x240 yellow) */
++	C183_BLK(240, 0xffffff20u);
+ 	/* 0202-PP: PI probe written, before gDramBase (y730 x940 magenta) */
+ 	C182_BLK(940, 0xffff20ffu);
+ 
+ 	gDramBase = *dram_base;
+ 	/* 0200-PJ: SecureDT dram info captured (y730 x340 green) */
+ 	C182_BLK(340, 0xff20ff20u);
++	/* 0203-CD: gDramBase captured (y770 x340 green) */
++	C183_BLK(340, 0xff20ff20u);
+ 	C178_BLK(640, 0xff8020ffu); /* 0178-BI: SecureDT dram-base/size passed */
+ 	gDramSize = *dram_size;
+ 	/* 0201-PK: gDramSize captured (y730 x440 cyan) */
+ 	C182_BLK(440, 0xff20ffffu);
++	/* 0203-CE: gDramSize captured, dram tail passed (y770 x440 cyan) */
++	C183_BLK(440, 0xff20ffffu);
+ 
+ 	/*
+ 	 * Initialize the stack protector for all future calls
