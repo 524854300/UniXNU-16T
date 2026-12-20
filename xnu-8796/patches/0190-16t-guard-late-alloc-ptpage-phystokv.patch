@@ -1,0 +1,23 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -1907,7 +1907,19 @@
+ 				C185_CLR();   /* 0185: clear y180 row each iter */
+ 				C185_BLK(100, 0xffff2020u);   /* 0185-CA: entered if, before alloc */
+ 			}
+-			ptpage_vaddr = alloc_ptpage(static_map);
++			/* 0190: guard the LATE alloc_ptpage() phystokv(avail_start).
++			 * 0189 hit phystokv: illegal PA once late bzero was bypassed.
++			 * Late store/bzero are already bypassed, so ptpage_vaddr is not
++			 * dereferenced here; use a low VA alias and keep advancing. */
++			if (!static_map && end == VM_MAX_KERNEL_ADDRESS &&
++			    ((avail_start < gPhysBase) ||
++			     ((avail_start - gPhysBase) >= real_phys_size))) {
++				C185_BLK(500, 0xffff20ffu);   /* 0190-CE: fallback hit */
++				ptpage_vaddr = (vm_offset_t)avail_start;
++				avail_start += ARM_PGBYTES;
++			} else {
++				ptpage_vaddr = alloc_ptpage(static_map);
++			}
+ 			if (!static_map && end == VM_MAX_KERNEL_ADDRESS)
+ 				C185_BLK(200, 0xffffa020u);   /* 0185-CB: alloc_ptpage returned */
+ 			/* 0188: bypass only the LATE L1 TTE store (raw-PA cpu_tte + high L1
