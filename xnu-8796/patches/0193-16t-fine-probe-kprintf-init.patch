@@ -1,0 +1,11 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -731,6 +731,8 @@
+ 	}
+ 	C177_BLK(340, 0xff20ff20u); /* 0177-BA: early console disabled */
+ 	kernel_startup_initialize_upto(STARTUP_SUB_KPRINTF);
++	/* 0193-CA: kernel_startup_initialize_upto returned; isolates kprintf() */
++	C177_BLK(640, 0xff2020ffu); /* y450 x640 blue */
+ 	kprintf("kprintf initialized\n");
+ 	C177_BLK(440, 0xff20ffffu); /* 0177-BB: kprintf initialized */
+ 
