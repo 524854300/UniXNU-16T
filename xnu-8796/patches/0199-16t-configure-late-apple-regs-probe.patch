@@ -1,0 +1,20 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -844,11 +844,17 @@
+ 	C180_BLK(440, 0xff20ffffu);
+ 	/* 0198-CF: about to enter configure_late_apple_regs (y350 x940 magenta) */
+ 	C180_BLK(940, 0xffff20ffu);
++	/* 0199-PA: passed CF, before BN (y450 x740 yellow) */
++	C177_BLK(740, 0xffffff20u);
+ 	C180_BLK(500, 0xffff2020u); /* 0180-BN: before configure_late_apple_regs */
+ 
+ #if APPLE_ARM64_ARCH_FAMILY
++	/* 0199-PB: about to call configure_late_apple_regs (y450 x840 cyan) */
++	C177_BLK(840, 0xff20ffffu);
+ 	configure_late_apple_regs();
+ #endif
++	/* 0199-PC: configure_late_apple_regs returned (y450 x940 magenta) */
++	C177_BLK(940, 0xffff20ffu);
+ 	C180_BLK(560, 0xffffa020u); /* 0180-BO: configure_late_apple_regs returned */
+ 
+ #endif
