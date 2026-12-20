@@ -1,0 +1,41 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -937,10 +937,14 @@
+ 	/* 0200-PH: SecureDTGetProperty(dram-base) passed (y730 x140 orange) */
+ 	C182_BLK(140, 0xffffa020u);
+ 
+-	if (SecureDTGetProperty(chosen, "dram-size", (void const **)&dram_size, &dt_entry_size) != kSuccess) {
+-		panic("%s: Unable to find 'dram-size' entry in the 'chosen' DT node", __FUNCTION__);
+-	}
+-	/* 0200-PI: SecureDTGetProperty(dram-size) passed (y730 x240 yellow) */
++	/* 0201: bypass SecureDTGetProperty("dram-size") which hangs on 16T.
++	 * iBoot panic text reported DRAM size 0x20000000 (512 MB). */
++	{
++		static unsigned long const fallback_dram_size = 0x20000000ul;
++		dram_size = &fallback_dram_size;
++		dt_entry_size = sizeof(fallback_dram_size);
++	}
++	/* 0201-PI: dram-size bypassed (y730 x240 yellow) */
+ 	C182_BLK(240, 0xffffff20u);
+ 
+ 	gDramBase = *dram_base;
+@@ -948,6 +952,8 @@
+ 	C182_BLK(340, 0xff20ff20u);
+ 	C178_BLK(640, 0xff8020ffu); /* 0178-BI: SecureDT dram-base/size passed */
+ 	gDramSize = *dram_size;
++	/* 0201-PK: gDramSize captured (y730 x440 cyan) */
++	C182_BLK(440, 0xff20ffffu);
+ 
+ 	/*
+ 	 * Initialize the stack protector for all future calls
+@@ -961,6 +967,10 @@
+ 	 * against string vulnerabilities
+ 	 */
+ 	__stack_chk_guard &= ~(0xFFULL << 8);
++	/* 0201-PL: stack protector guard initialized (y730 x540 blue) */
++	C182_BLK(540, 0xff2020ffu);
++	/* 0201-PM: about to enter machine_startup (y730 x640 magenta) */
++	C182_BLK(640, 0xffff20ffu);
+ 	machine_startup(args);
+ }
+ 

@@ -693,7 +693,8 @@ jobs:
             0197-16t-bypass-serial-mode-kprintf \
             0198-16t-post-platform-deadzone-probe \
             0199-16t-configure-late-apple-regs-probe \
-            0200-16t-post-configure-late-regs-probe
+            0200-16t-post-configure-late-regs-probe \
+            0201-16t-bypass-dram-size-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
