@@ -1,0 +1,24 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -744,11 +744,17 @@
+ 	/* 0196-P1: before PE_parse_boot_argn(serial) (y380 x440 green) */
+ 	C179_BLK(440, 0xff20ff20u);
+ 	serialmode = 0;
+-	if (PE_parse_boot_argn("serial", &serialmode, sizeof(serialmode))) {
++	int serial_arg_rc = PE_parse_boot_argn("serial", &serialmode, sizeof(serialmode));
++	/* 0197-PA: PE_parse_boot_argn(serial) returned (y380 x540 blue) */
++	C179_BLK(540, 0xff2020ffu);
++	if (serial_arg_rc) {
+ 		/* Do we want a serial keyboard and/or console? */
+-		kprintf("Serial mode specified: %08X\n", serialmode);
+-		/* 0196-P2: passed kprintf serial-mode (y380 x540 blue) */
+-		C179_BLK(540, 0xff2020ffu);
++		/* 0197: kprintf("Serial mode specified") hangs on 16T (no console
++		 * registered yet, same class as 0194's early kprintf).  Bypass with
++		 * early framebuffer mark and a C179 probe after the bypass point. */
++		cepheus_early_mark(21, "serial-mode kprintf skipped");
++		/* 0197-PB: passed kprintf bypass (y380 x640 magenta) */
++		C179_BLK(640, 0xffff20ffu);
+ 		disable_iolog_serial_output = (serialmode & SERIALMODE_NO_IOLOG) != 0;
+ 		enable_dklog_serial_output = (serialmode & SERIALMODE_DKLOG) != 0;
+ 		int force_sync = serialmode & SERIALMODE_SYNCDRAIN;
