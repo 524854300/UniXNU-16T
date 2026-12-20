@@ -1,0 +1,31 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -822,16 +822,28 @@
+ 
+ #if __arm64__
+ 	C179_BLK(60, 0xffff2020u);  /* 0179-BJ: entered arm_init dead zone */
++	/* 0198-CA: entered arm_init dead zone (y350 x60 red) */
++	C180_BLK(60, 0xffff2020u);
+ 	extern bool cpu_config_correct;
+ 	if (!cpu_config_correct) {
+ 		C179_BLK(140, 0xffffa020u); /* 0179-BK: cpu_config_correct=FALSE -> panic branch */
+ 		panic("The cpumask=N boot arg cannot be used together with cpus=N, and the boot CPU must be enabled");
+ 	}
++	/* 0198-CB: cpu_config_correct check returned (y350 x140 orange) */
++	C180_BLK(140, 0xffffa020u);
+ 
+ 	C179_BLK(240, 0xffffff20u); /* 0179-BL: cpu_config_correct check passed */
++	/* 0198-CC: cpu_config_correct check passed (y350 x240 yellow) */
++	C180_BLK(240, 0xffffff20u);
+ 	ml_map_cpu_pio();
++	/* 0198-CD: ml_map_cpu_pio called (y350 x340 green) */
++	C180_BLK(340, 0xff20ff20u);
+ 	C178_BLK(440, 0xff20ffffu); /* 0178-BG: ml_map_cpu_pio returned */
+ 	C179_BLK(340, 0xff20ff20u); /* 0179-BM: ml_map_cpu_pio returned */
++	/* 0198-CE: ml_map_cpu_pio returned (y350 x440 cyan) */
++	C180_BLK(440, 0xff20ffffu);
++	/* 0198-CF: about to enter configure_late_apple_regs (y350 x940 magenta) */
++	C180_BLK(940, 0xffff20ffu);
+ 	C180_BLK(500, 0xffff2020u); /* 0180-BN: before configure_late_apple_regs */
+ 
+ #if APPLE_ARM64_ARCH_FAMILY

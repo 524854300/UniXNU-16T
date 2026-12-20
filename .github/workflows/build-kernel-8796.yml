@@ -690,7 +690,8 @@ jobs:
             0194-16t-bypass-early-kprintf \
             0195-16t-fine-probe-post-kprintf-deadzone \
             0196-16t-serial-block-fine-probe \
-            0197-16t-bypass-serial-mode-kprintf
+            0197-16t-bypass-serial-mode-kprintf \
+            0198-16t-post-platform-deadzone-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
