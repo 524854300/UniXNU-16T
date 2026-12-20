@@ -684,7 +684,8 @@ jobs:
             0188-16t-bypass-late-init-ptpages-l1-tte-store \
             0189-16t-bypass-late-init-ptpages-bzero \
             0190-16t-guard-late-alloc-ptpage-phystokv \
-            0191-16t-guard-loop2-empty-l1-tte
+            0191-16t-guard-loop2-empty-l1-tte \
+            0192-16t-bypass-serial-init
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

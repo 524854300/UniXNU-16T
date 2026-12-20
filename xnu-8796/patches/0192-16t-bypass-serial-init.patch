@@ -1,0 +1,16 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -713,7 +713,12 @@
+ 	/* Setup debugging output. */
+ 	cepheus_early_mark(16, "calling serial_init");
+ 	C177_BLK(140, 0xffffa020u); /* 0177-AY: before serial_init */
+-	const unsigned int serial_exists = serial_init();
++	/* 0192: serial_init() never returns on 16T (fbcon_probe/ml_io_map_wcomb
++	 * hangs after MMU switch).  Bypass it: force serial_exists=0.  This also
++	 * keeps the early framebuffer console enabled (if(serial_exists) disable
++	 * is skipped), so the screen keeps updating for diagnosis. */
++	C177_BLK(540, 0xffff20ffu); /* 0192-CA: serial_init bypassed (y450 x540 magenta) */
++	const unsigned int serial_exists = 0;
+ 	cepheus_early_mark(19, "serial_init returned");
+ 	C177_BLK(240, 0xffffff20u); /* 0177-AZ: serial_init returned */
+ 	/*
