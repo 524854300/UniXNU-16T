@@ -1,0 +1,42 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -741,10 +741,14 @@
+ 
+ 	/* 0195-CA: passed 0177-BB, before serial boot-arg parse (y410 x740 green) */
+ 	C178_BLK(740, 0xff20ff20u);
++	/* 0196-P1: before PE_parse_boot_argn(serial) (y380 x440 green) */
++	C179_BLK(440, 0xff20ff20u);
+ 	serialmode = 0;
+ 	if (PE_parse_boot_argn("serial", &serialmode, sizeof(serialmode))) {
+ 		/* Do we want a serial keyboard and/or console? */
+ 		kprintf("Serial mode specified: %08X\n", serialmode);
++		/* 0196-P2: passed kprintf serial-mode (y380 x540 blue) */
++		C179_BLK(540, 0xff2020ffu);
+ 		disable_iolog_serial_output = (serialmode & SERIALMODE_NO_IOLOG) != 0;
+ 		enable_dklog_serial_output = (serialmode & SERIALMODE_DKLOG) != 0;
+ 		int force_sync = serialmode & SERIALMODE_SYNCDRAIN;
+@@ -757,6 +761,8 @@
+ 					"You are advised to avoid using 'drain_uart_sync' boot-arg.\n");
+ 			}
+ 		}
++		/* 0196-P3: passed force_sync warning (y380 x640 magenta) */
++		C179_BLK(640, 0xffff20ffu);
+ 		/* If on-demand is selected, disable serials until reception. */
+ 		bool on_demand = !!(serialmode & SERIALMODE_ON_DEMAND);
+ 		if (on_demand && !(serialmode & SERIALMODE_INPUT)) {
+@@ -767,8 +773,14 @@
+ 				);
+ 			on_demand = 0;
+ 		}
++		/* 0196-P4: passed on_demand warning (y380 x740 yellow) */
++		C179_BLK(740, 0xffffff20u);
+ 		serial_set_on_demand(on_demand);
+-	}
++		/* 0196-P5: passed serial_set_on_demand (y380 x840 cyan) */
++		C179_BLK(840, 0xff20ffffu);
++	}
++	/* 0196-P6: serial block fully passed (y380 x940 orange) */
++	C179_BLK(940, 0xffffa020u);
+ 	/* 0195-CB: serial boot-arg handling done (y410 x840 blue) */
+ 	C178_BLK(840, 0xff2020ffu);
+ 	if (kern_feature_override(KF_SERIAL_OVRD)) {
