@@ -1,0 +1,27 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -936,6 +936,8 @@
+ 	}
+ 	/* 0200-PH: SecureDTGetProperty(dram-base) passed (y730 x140 orange) */
+ 	C182_BLK(140, 0xffffa020u);
++	/* 0202-PN: after dram-base, before bypass block (y730 x740 yellow) */
++	C182_BLK(740, 0xffffff20u);
+ 
+ 	/* 0201: bypass SecureDTGetProperty("dram-size") which hangs on 16T.
+ 	 * iBoot panic text reported DRAM size 0x20000000 (512 MB). */
+@@ -943,9 +945,14 @@
+ 		static unsigned long const fallback_dram_size = 0x20000000ul;
+ 		dram_size = &fallback_dram_size;
+ 		dt_entry_size = sizeof(fallback_dram_size);
+-	}
++		cepheus_early_mark(22, "0201 dram-size bypass reached");
++	}
++	/* 0202-PO: bypass block completed (y730 x840 cyan) */
++	C182_BLK(840, 0xff20ffffu);
+ 	/* 0201-PI: dram-size bypassed (y730 x240 yellow) */
+ 	C182_BLK(240, 0xffffff20u);
++	/* 0202-PP: PI probe written, before gDramBase (y730 x940 magenta) */
++	C182_BLK(940, 0xffff20ffu);
+ 
+ 	gDramBase = *dram_base;
+ 	/* 0200-PJ: SecureDT dram info captured (y730 x340 green) */
