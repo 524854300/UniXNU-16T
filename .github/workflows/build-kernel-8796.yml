@@ -687,7 +687,8 @@ jobs:
             0191-16t-guard-loop2-empty-l1-tte \
             0192-16t-bypass-serial-init \
             0193-16t-fine-probe-kprintf-init \
-            0194-16t-bypass-early-kprintf
+            0194-16t-bypass-early-kprintf \
+            0195-16t-fine-probe-post-kprintf-deadzone
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

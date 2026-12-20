@@ -1,0 +1,29 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -739,6 +739,8 @@
+ 	cepheus_early_mark(20, "kprintf skipped");
+ 	C177_BLK(440, 0xff20ffffu); /* 0177-BB: passed early kprintf point */
+ 
++	/* 0195-CA: passed 0177-BB, before serial boot-arg parse (y410 x740 green) */
++	C178_BLK(740, 0xff20ff20u);
+ 	serialmode = 0;
+ 	if (PE_parse_boot_argn("serial", &serialmode, sizeof(serialmode))) {
+ 		/* Do we want a serial keyboard and/or console? */
+@@ -767,6 +769,8 @@
+ 		}
+ 		serial_set_on_demand(on_demand);
+ 	}
++	/* 0195-CB: serial boot-arg handling done (y410 x840 blue) */
++	C178_BLK(840, 0xff2020ffu);
+ 	if (kern_feature_override(KF_SERIAL_OVRD)) {
+ 		serialmode = 0;
+ 	}
+@@ -777,6 +781,8 @@
+ 		(void)switch_to_serial_console(); /* Switch into serial mode from video console */
+ 		disableConsoleOutput = FALSE;     /* Allow printfs to happen */
+ 	}
++	/* 0195-CC: before PE_create_console (y410 x940 magenta) */
++	C178_BLK(940, 0xffff20ffu);
+ 	PE_create_console();
+ 	C178_BLK(60, 0xffff2020u);  /* 0178-BC: PE_create_console returned */
+ 
