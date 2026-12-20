@@ -1,0 +1,96 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -694,6 +694,33 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0200: fresh rows at physical y=690 / y=730 (blank bottom area). */
++#define C181_BLK(px, col) do {                                                \
++	volatile uint32_t *fb181 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb181 >= 0x10000000ul) {                                \
++		for (unsigned int r181 = 0; r181 < 40; r181++) {                  \
++			volatile uint32_t *p181 = fb181 +                           \
++			    (690u + r181) * 1080u + (px);                           \
++			for (unsigned int c181 = 0; c181 < 40; c181++)               \
++				p181[c181] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++#define C182_BLK(px, col) do {                                                \
++	volatile uint32_t *fb182 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb182 >= 0x10000000ul) {                                \
++		for (unsigned int r182 = 0; r182 < 40; r182++) {                  \
++			volatile uint32_t *p182 = fb182 +                           \
++			    (730u + r182) * 1080u + (px);                           \
++			for (unsigned int c182 = 0; c182 < 40; c182++)               \
++				p182[c182] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
+@@ -856,12 +883,16 @@
+ 	/* 0199-PC: configure_late_apple_regs returned (y450 x940 magenta) */
+ 	C177_BLK(940, 0xffff20ffu);
+ 	C180_BLK(560, 0xffffa020u); /* 0180-BO: configure_late_apple_regs returned */
++	/* 0200-PA: passed configure_late_apple_regs (y690 x60 red) */
++	C181_BLK(60, 0xffff2020u);
+ 
+ #endif
+ 
+ 	C180_BLK(620, 0xffffff20u); /* 0180-BP: before cpu_timebase_init */
+ 	cpu_timebase_init(TRUE);
+ 	C178_BLK(540, 0xff2020ffu); /* 0178-BH: cpu_timebase_init returned */
++	/* 0200-PB: cpu_timebase_init returned (y690 x140 orange) */
++	C181_BLK(140, 0xffffa020u);
+ 	C180_BLK(680, 0xff20ff20u); /* 0180-BQ: cpu_timebase_init returned */
+ 
+ #if KPERF
+@@ -869,11 +900,17 @@
+ 	kptimer_curcpu_up();
+ #endif /* KPERF */
+ 	C180_BLK(740, 0xff20ffffu); /* 0180-BR: kptimer_curcpu_up returned */
++	/* 0200-PC: kptimer_curcpu_up returned (y690 x240 yellow) */
++	C181_BLK(240, 0xffffff20u);
+ 
+ 	PE_init_cpu();
+ 	C180_BLK(800, 0xff2020ffu); /* 0180-BS: PE_init_cpu returned */
++	/* 0200-PD: PE_init_cpu returned (y690 x340 green) */
++	C181_BLK(340, 0xff20ff20u);
+ 	fiq_context_init(TRUE);
+ 	C180_BLK(860, 0xff8020ffu); /* 0180-BT: fiq_context_init returned */
++	/* 0200-PE: fiq_context_init returned (y690 x440 cyan) */
++	C181_BLK(440, 0xff20ffffu);
+ 
+ 
+ #if HIBERNATION
+@@ -891,16 +928,24 @@
+ 	if (SecureDTLookupEntry(NULL, "/chosen", &chosen) != kSuccess) {
+ 		panic("%s: Unable to find 'chosen' DT node", __FUNCTION__);
+ 	}
++	/* 0200-PG: SecureDTLookupEntry(/chosen) passed (y730 x60 red) */
++	C182_BLK(60, 0xffff2020u);
+ 
+ 	if (SecureDTGetProperty(chosen, "dram-base", (void const **)&dram_base, &dt_entry_size) != kSuccess) {
+ 		panic("%s: Unable to find 'dram-base' entry in the 'chosen' DT node", __FUNCTION__);
+ 	}
++	/* 0200-PH: SecureDTGetProperty(dram-base) passed (y730 x140 orange) */
++	C182_BLK(140, 0xffffa020u);
+ 
+ 	if (SecureDTGetProperty(chosen, "dram-size", (void const **)&dram_size, &dt_entry_size) != kSuccess) {
+ 		panic("%s: Unable to find 'dram-size' entry in the 'chosen' DT node", __FUNCTION__);
+ 	}
++	/* 0200-PI: SecureDTGetProperty(dram-size) passed (y730 x240 yellow) */
++	C182_BLK(240, 0xffffff20u);
+ 
+ 	gDramBase = *dram_base;
++	/* 0200-PJ: SecureDT dram info captured (y730 x340 green) */
++	C182_BLK(340, 0xff20ff20u);
+ 	C178_BLK(640, 0xff8020ffu); /* 0178-BI: SecureDT dram-base/size passed */
+ 	gDramSize = *dram_size;
+ 
