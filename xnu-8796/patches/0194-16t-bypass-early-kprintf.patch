@@ -1,0 +1,16 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -733,8 +733,11 @@
+ 	kernel_startup_initialize_upto(STARTUP_SUB_KPRINTF);
+ 	/* 0193-CA: kernel_startup_initialize_upto returned; isolates kprintf() */
+ 	C177_BLK(640, 0xff2020ffu); /* y450 x640 blue */
+-	kprintf("kprintf initialized\n");
+-	C177_BLK(440, 0xff20ffffu); /* 0177-BB: kprintf initialized */
++	/* 0194: kprintf() hangs here on 16T -- no console registered because
++	 * serial_init() was bypassed in 0192.  Use early framebuffer mark
++	 * (direct FB write, known working) to unblock until PE_init_printf(). */
++	cepheus_early_mark(20, "kprintf skipped");
++	C177_BLK(440, 0xff20ffffu); /* 0177-BB: passed early kprintf point */
+ 
+ 	serialmode = 0;
+ 	if (PE_parse_boot_argn("serial", &serialmode, sizeof(serialmode))) {
