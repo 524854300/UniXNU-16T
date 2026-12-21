@@ -705,7 +705,8 @@ jobs:
             0209-bypass-pe-create-console \
             0210-subdivide-console-to-late \
             0211-bypass-cpu-config-correct \
-            0212-dram-size-8gb
+            0212-dram-size-8gb \
+            0213-ml-static-vtop-lr-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
