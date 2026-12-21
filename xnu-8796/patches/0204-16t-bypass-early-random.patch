@@ -30,7 +30,7 @@
 +	 * 0203: PK(x440 cyan) out, but PL(x540)/PM(x640) dark, and the only
 +	 * code between them is this early_random() call. Bypass it with a
 +	 * fixed nonzero guard so we can confirm machine_startup is reached. */
-+	__stack_chk_guard = 0x5A5A5A5A5A5A5A5A5AUL; /* 0204: bypass early_random() */
++	__stack_chk_guard = 0x5A5A5A5A5A5A5A5AUL; /* 0204: bypass early_random() */
  	/* Zero a byte of the protector to guard
  	 * against string vulnerabilities
  	 */
