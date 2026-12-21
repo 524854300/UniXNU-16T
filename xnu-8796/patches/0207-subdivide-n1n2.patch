@@ -1,0 +1,62 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -781,6 +781,23 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0207: third giant-bar row y1340 (200x80 bars). Subdivides the N1->N2
++ * window (serial_init bypass done -> PE_init_printf returned) that 0206
++ * proved contains the dead point (N1 out, N2-N5 dark). y1340 is the clean
++ * gap between the UEFI card grid (y1000-1200) and BAR A (y1500). */
++#define C187_BAR(px, col) do {                                                \
++	volatile uint32_t *fb187 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb187 >= 0x10000000ul) {                                \
++		for (unsigned int r187 = 0; r187 < 80; r187++) {                  \
++			volatile uint32_t *p187 = fb187 +                           \
++			    (1340u + r187) * 1080u + (px);                         \
++			for (unsigned int c187 = 0; c187 < 200; c187++)              \
++				p187[c187] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
+@@ -822,6 +839,8 @@
+ 	}
+ 	C177_BLK(340, 0xff20ff20u); /* 0177-BA: early console disabled */
+ 	kernel_startup_initialize_upto(STARTUP_SUB_KPRINTF);
++	/* 0207-M1: kernel_startup_initialize_upto returned (y1340 x40 PURE RED) */
++	C187_BAR(40, 0xffff0000u);
+ 	/* 0193-CA: kernel_startup_initialize_upto returned; isolates kprintf() */
+ 	C177_BLK(640, 0xff2020ffu); /* y450 x640 blue */
+ 	/* 0194: kprintf() hangs here on 16T -- no console registered because
+@@ -838,6 +857,8 @@
+ 	int serial_arg_rc = PE_parse_boot_argn("serial", &serialmode, sizeof(serialmode));
+ 	/* 0197-PA: PE_parse_boot_argn(serial) returned (y380 x540 blue) */
+ 	C179_BLK(540, 0xff2020ffu);
++	/* 0207-M2: PE_parse_boot_argn(serial) returned (y1340 x240 PURE GREEN) */
++	C187_BAR(240, 0xff00ff00u);
+ 	if (serial_arg_rc) {
+ 		/* Do we want a serial keyboard and/or console? */
+ 		/* 0197: kprintf("Serial mode specified") hangs on 16T (no console
+@@ -878,6 +899,8 @@
+ 	}
+ 	/* 0196-P6: serial block fully passed (y380 x940 orange) */
+ 	C179_BLK(940, 0xffffa020u);
++	/* 0207-M3: serial block fully passed (y1340 x440 PURE BLUE) */
++	C187_BAR(440, 0xff0000ffu);
+ 	/* 0195-CB: serial boot-arg handling done (y410 x840 blue) */
+ 	C178_BLK(840, 0xff2020ffu);
+ 	if (kern_feature_override(KF_SERIAL_OVRD)) {
+@@ -894,6 +917,8 @@
+ 	C178_BLK(940, 0xffff20ffu);
+ 	PE_create_console();
+ 	C178_BLK(60, 0xffff2020u);  /* 0178-BC: PE_create_console returned */
++	/* 0207-M4: PE_create_console returned (y1340 x640 PURE MAGENTA) */
++	C187_BAR(640, 0xffff00ffu);
+ 
+ 	/* setup console output */
+ 	PE_init_printf(FALSE);
