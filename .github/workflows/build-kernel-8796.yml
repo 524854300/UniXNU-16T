@@ -704,7 +704,8 @@ jobs:
             0208-subdivide-m3m4 \
             0209-bypass-pe-create-console \
             0210-subdivide-console-to-late \
-            0211-bypass-cpu-config-correct
+            0211-bypass-cpu-config-correct \
+            0212-dram-size-8gb
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

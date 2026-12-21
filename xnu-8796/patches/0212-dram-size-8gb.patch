@@ -1,0 +1,68 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -859,6 +859,22 @@
+ 			    (1240u + r191) * 1080u + (px);                         \
+ 			for (unsigned int c191 = 0; c191 < 200; c191++)              \
+ 				p191[c191] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++/* 0212: eighth giant-bar row y2100 (200x80 bars). Verifies the dram-size
++ * fix: if V3/V4 light up, the ml_static_vtop panic is gone and execution
++ * passes the old 0211 dead point (cpu_config_correct check). */
++#define C192_BAR(px, col) do {                                                \
++	volatile uint32_t *fb192 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb192 >= 0x10000000ul) {                                \
++		for (unsigned int r192 = 0; r192 < 80; r192++) {                  \
++			volatile uint32_t *p192 = fb192 +                           \
++			    (2100u + r192) * 1080u + (px);                         \
++			for (unsigned int c192 = 0; c192 < 200; c192++)              \
++				p192[c192] = (col);                                   \
+ 		}                                                                 \
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+@@ -1026,9 +1042,13 @@
+ 	C179_BLK(60, 0xffff2020u);  /* 0179-BJ: entered arm_init dead zone */
+ 	/* 0198-CA: entered arm_init dead zone (y350 x60 red) */
+ 	C180_BLK(60, 0xffff2020u);
++	/* 0212-V1: entered arm_init dead zone (y2100 x40 PURE RED) */
++	C192_BAR(40, 0xffff0000u);
+ 	/* 0211-U1: entered arm_init dead zone (y1240 x40 PURE RED) */
+ 	C191_BAR(40, 0xffff0000u);
+ 	extern bool cpu_config_correct;
++	/* 0212-V2: cpu_config_correct read (y2100 x240 PURE GREEN) */
++	C192_BAR(240, 0xff00ff00u);
+ 	/* 0211-U2: cpu_config_correct extern read (y1240 x240 PURE GREEN) */
+ 	C191_BAR(240, 0xff00ff00u);
+ 	/* 0211: bypass cpu_config_correct panic -- 0210 photo T2 out/T3 dark,
+@@ -1040,6 +1060,8 @@
+ 	}
+ 	/* 0198-CB: cpu_config_correct check returned (y350 x140 orange) */
+ 	C180_BLK(140, 0xffffa020u);
++	/* 0212-V3: check returned (was 0211 dead point) (y2100 x440 PURE BLUE) */
++	C192_BAR(440, 0xff0000ffu);
+ 	/* 0211-U3: cpu_config_correct check returned (y1240 x440 PURE BLUE) */
+ 	C191_BAR(440, 0xff0000ffu);
+ 
+@@ -1054,6 +1076,8 @@
+ 	/* 0198-CD: ml_map_cpu_pio called (y350 x340 green) */
+ 	C180_BLK(340, 0xff20ff20u);
+ 	C178_BLK(440, 0xff20ffffu); /* 0178-BG: ml_map_cpu_pio returned */
++	/* 0212-V4: ml_map_cpu_pio returned (y2100 x640 PURE MAGENTA) */
++	C192_BAR(640, 0xffff00ffu);
+ 	/* 0210-T4: ml_map_cpu_pio returned (y2000 x640 PURE MAGENTA) */
+ 	C190_BAR(640, 0xffff00ffu);
+ 	C179_BLK(340, 0xff20ff20u); /* 0179-BM: ml_map_cpu_pio returned */
+@@ -1146,7 +1170,9 @@
+ 	/* 0201: bypass SecureDTGetProperty("dram-size") which hangs on 16T.
+ 	 * iBoot panic text reported DRAM size 0x20000000 (512 MB). */
+ 	{
+-		static unsigned long const fallback_dram_size = 0x20000000ul;
++		/* 0212: 16T real DRAM is >= 8GB; 512MB made ml_static_vtop reject
++		 * VA 0xc53edbd8 (see 0211 photo panic). Use 8GB mapping window. */
++		static unsigned long const fallback_dram_size = 0x200000000ul;
+ 		dram_size = &fallback_dram_size;
+ 		dt_entry_size = sizeof(fallback_dram_size);
+ 		cepheus_early_mark(22, "0201 dram-size bypass reached");
