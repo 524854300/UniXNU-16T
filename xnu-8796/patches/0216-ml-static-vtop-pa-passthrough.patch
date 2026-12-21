@@ -1,16 +1,21 @@
 --- a/osfmk/arm64/arm_vm_init.c
 +++ b/osfmk/arm64/arm_vm_init.c
-@@ -490,6 +490,15 @@
+@@ -490,6 +490,20 @@
  			return va - ptov_table[i].va + ptov_table[i].pa;
  		}
  	}
 +	/* 0216: 16T early boot runs at physical addresses before the kernel
 +	 * link VAs are mapped. `adrp` on a global (e.g. CpuDataEntries in
 +	 * cpu_machine_idle_init) therefore yields a PA (0xc53edbd8), not the
-+	 * link VA (0xfffffe0007bedbd8). Such a va is below gVirtBase and used
-+	 * to hit the panic below -> HALT. It is already a physical address:
-+	 * return it as-is. Normal VA->PA calls (va >= gVirtBase) are unchanged. */
-+	if (__improbable(va < gVirtBase)) {
++	 * link VA (0xfffffe0007bedbd8). Such a va hit the panic below -> HALT.
++	 * It is already a physical address: return it as-is.
++	 * 16T's gVirtBase (0xffffffed00704000) is HIGHER than the kernel link
++	 * VAs (0xfffffe00...), so `va < gVirtBase` alone would wrongly catch
++	 * every normal kernel VA. Require va to also be below 256TB (0x1_0000
++	 * _0000_0000): real physical addresses (even 64GB) are far below,
++	 * while every 0xffff.... kernel VA is far above. Normal VA->PA path
++	 * (va >= gVirtBase) is unchanged. */
++	if (__improbable(va < gVirtBase && va < (vm_offset_t)0x1000000000000ULL)) {
 +		return (vm_offset_t)va;
 +	}
  	if (__improbable((va < gVirtBase) || (((vm_address_t)(va) - gVirtBase) >= gPhysSize))) {
