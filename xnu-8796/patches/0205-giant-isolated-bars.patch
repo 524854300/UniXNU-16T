@@ -1,0 +1,57 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -749,9 +749,27 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0205: GIANT 400x80 pure-color bars on the EMPTY lower framebuffer.
++ * UEFI card grid lives at y1000-1200; all prior probes at y350-890.
++ * y1500-1880 is empty black screen -> bars cannot be confused with cards. */
++#define C185_BAR(y, col) do {                                                \
++	volatile uint32_t *fb185 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb185 >= 0x10000000ul) {                                \
++		for (unsigned int r185 = 0; r185 < 80; r185++) {                   \
++			volatile uint32_t *p185 = fb185 +                           \
++			    ((y) + r185) * 1080u + 60u;                             \
++			for (unsigned int c185 = 0; c185 < 400; c185++)              \
++				p185[c185] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
++	/* 0205-A: arm_vm_init returned, framebuffer alive (y1500 PURE RED) */
++	C185_BAR(1500, 0xffff0000u);
+ 	cepheus_early_mark(15, "arm_vm_init returned");
+ 	C177_BLK(60, 0xffff2020u);  /* 0177-AX: arm_vm_init returned */
+ 
+@@ -979,6 +997,8 @@
+ 	}
+ 	/* 0203-CB: bypass block completed (y770 x140 orange) */
+ 	C183_BLK(140, 0xffffa020u);
++	/* 0205-B: dram-size bypass block done (y1600 PURE GREEN) */
++	C185_BAR(1600, 0xff00ff00u);
+ 	/* 0202-PO: bypass block completed (y730 x840 cyan) */
+ 	C182_BLK(840, 0xff20ffffu);
+ 	/* 0201-PI: dram-size bypassed (y730 x240 yellow) */
+@@ -999,6 +1019,8 @@
+ 	C182_BLK(440, 0xff20ffffu);
+ 	/* 0203-CE: gDramSize captured, dram tail passed (y770 x440 cyan) */
+ 	C183_BLK(440, 0xff20ffffu);
++	/* 0205-C: dram tail passed, gDramBase/Size captured (y1700 PURE BLUE) */
++	C185_BAR(1700, 0xff0000ffu);
+ 
+ 	/*
+ 	 * Initialize the stack protector for all future calls
+@@ -1018,6 +1040,8 @@
+ 	__stack_chk_guard &= ~(0xFFULL << 8);
+ 	/* 0204-CA: early_random bypassed, stack guard set (y850 x60 magenta) */
+ 	C184_BLK(60, 0xffff20ffu);
++	/* 0205-D: guard set, before machine_startup (y1800 PURE MAGENTA) */
++	C185_BAR(1800, 0xffff00ffu);
+ 	/* 0201-PL: stack protector guard initialized (y730 x540 blue) */
+ 	C182_BLK(540, 0xff2020ffu);
+ 	/* 0204-CB: about to enter machine_startup (y850 x140 white) */
