@@ -1,0 +1,53 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -843,6 +843,22 @@
+ 			    (2000u + r190) * 1080u + (px);                         \
+ 			for (unsigned int c190 = 0; c190 < 200; c190++)              \
+ 				p190[c190] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++/* 0211: seventh giant-bar row y1240 (200x80 bars). Subdivides the
++ * PE_init_platform-return -> cpu_config_correct-check window (848->862)
++ * that 0210 proved contains the dead point (T1/T2 out, T3 dark). */
++#define C191_BAR(px, col) do {                                                \
++	volatile uint32_t *fb191 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb191 >= 0x10000000ul) {                                \
++		for (unsigned int r191 = 0; r191 < 80; r191++) {                  \
++			volatile uint32_t *p191 = fb191 +                           \
++			    (1240u + r191) * 1080u + (px);                         \
++			for (unsigned int c191 = 0; c191 < 200; c191++)              \
++				p191[c191] = (col);                                   \
+ 		}                                                                 \
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+@@ -1010,15 +1026,26 @@
+ 	C179_BLK(60, 0xffff2020u);  /* 0179-BJ: entered arm_init dead zone */
+ 	/* 0198-CA: entered arm_init dead zone (y350 x60 red) */
+ 	C180_BLK(60, 0xffff2020u);
++	/* 0211-U1: entered arm_init dead zone (y1240 x40 PURE RED) */
++	C191_BAR(40, 0xffff0000u);
+ 	extern bool cpu_config_correct;
+-	if (!cpu_config_correct) {
++	/* 0211-U2: cpu_config_correct extern read (y1240 x240 PURE GREEN) */
++	C191_BAR(240, 0xff00ff00u);
++	/* 0211: bypass cpu_config_correct panic -- 0210 photo T2 out/T3 dark,
++	 * screen text showed 'CEPHEUS EARLY PANIC: ml_static_vtop: illegal'.
++	 * Force the check to pass so execution can proceed to the next nodes. */
++	if (0 && !cpu_config_correct) {
+ 		C179_BLK(140, 0xffffa020u); /* 0179-BK: cpu_config_correct=FALSE -> panic branch */
+ 		panic("The cpumask=N boot arg cannot be used together with cpus=N, and the boot CPU must be enabled");
+ 	}
+ 	/* 0198-CB: cpu_config_correct check returned (y350 x140 orange) */
+ 	C180_BLK(140, 0xffffa020u);
++	/* 0211-U3: cpu_config_correct check returned (y1240 x440 PURE BLUE) */
++	C191_BAR(440, 0xff0000ffu);
+ 
+ 	C179_BLK(240, 0xffffff20u); /* 0179-BL: cpu_config_correct check passed */
++	/* 0211-U4: cpu_config_correct check passed (y1240 x640 PURE MAGENTA) */
++	C191_BAR(640, 0xffff00ffu);
+ 	/* 0210-T3: cpu_config_correct check passed (y2000 x440 PURE BLUE) */
+ 	C190_BAR(440, 0xff0000ffu);
+ 	/* 0198-CC: cpu_config_correct check passed (y350 x240 yellow) */
