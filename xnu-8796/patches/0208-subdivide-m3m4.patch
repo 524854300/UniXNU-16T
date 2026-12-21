@@ -1,0 +1,57 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -798,6 +798,23 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0208: fourth giant-bar row y1420 (200x80 bars). Subdivides the M3->M4
++ * window (serial block passed -> PE_create_console returned) that 0207
++ * proved contains the dead point (M1/M2/M3 out, M4 dark). y1420 is the
++ * clean gap: C187 row is y1340-1419, BAR A is y1500-1579. */
++#define C188_BAR(px, col) do {                                                \
++	volatile uint32_t *fb188 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb188 >= 0x10000000ul) {                                \
++		for (unsigned int r188 = 0; r188 < 80; r188++) {                  \
++			volatile uint32_t *p188 = fb188 +                           \
++			    (1420u + r188) * 1080u + (px);                         \
++			for (unsigned int c188 = 0; c188 < 200; c188++)              \
++				p188[c188] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
+@@ -903,6 +920,8 @@
+ 	C187_BAR(440, 0xff0000ffu);
+ 	/* 0195-CB: serial boot-arg handling done (y410 x840 blue) */
+ 	C178_BLK(840, 0xff2020ffu);
++	/* 0208-Q1: serial boot-arg handling done (y1420 x40 PURE RED) */
++	C188_BAR(40, 0xffff0000u);
+ 	if (kern_feature_override(KF_SERIAL_OVRD)) {
+ 		serialmode = 0;
+ 	}
+@@ -915,8 +934,12 @@
+ 	}
+ 	/* 0195-CC: before PE_create_console (y410 x940 magenta) */
+ 	C178_BLK(940, 0xffff20ffu);
++	/* 0208-Q2: before PE_create_console (y1420 x240 PURE GREEN) */
++	C188_BAR(240, 0xff00ff00u);
+ 	PE_create_console();
+ 	C178_BLK(60, 0xffff2020u);  /* 0178-BC: PE_create_console returned */
++	/* 0208-Q3: PE_create_console returned (y1420 x440 PURE BLUE) */
++	C188_BAR(440, 0xff0000ffu);
+ 	/* 0207-M4: PE_create_console returned (y1340 x640 PURE MAGENTA) */
+ 	C187_BAR(640, 0xffff00ffu);
+ 
+@@ -925,6 +948,8 @@
+ 	/* 0206-N2: PE_init_printf returned (y1900 x240 PURE GREEN) */
+ 	C186_BAR(240, 0xff00ff00u);
+ 	C178_BLK(140, 0xffffa020u); /* 0178-BD: PE_init_printf returned */
++	/* 0208-Q4: PE_init_printf returned (y1420 x640 PURE MAGENTA) */
++	C188_BAR(640, 0xffff00ffu);
+ 
+ #if __arm64__
+ #if DEBUG

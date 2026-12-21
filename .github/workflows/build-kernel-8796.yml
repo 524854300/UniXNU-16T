@@ -700,7 +700,8 @@ jobs:
             0204-16t-bypass-early-random \
             0205-giant-isolated-bars \
             0206-subdivide-giant-bars \
-            0207-subdivide-n1n2
+            0207-subdivide-n1n2 \
+            0208-subdivide-m3m4
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
