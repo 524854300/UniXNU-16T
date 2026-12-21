@@ -707,7 +707,8 @@ jobs:
             0211-bypass-cpu-config-correct \
             0212-dram-size-8gb \
             0213-ml-static-vtop-lr-probe \
-            0214-ml-static-vtop-lr1-probe
+            0214-ml-static-vtop-lr1-probe \
+            0215-isolated-y2150-deadpoint
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
