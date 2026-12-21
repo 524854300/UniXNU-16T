@@ -1,0 +1,74 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -827,6 +827,22 @@
+ 			    (1260u + r189) * 1080u + (px);                         \
+ 			for (unsigned int c189 = 0; c189 < 200; c189++)              \
+ 				p189[c189] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++/* 0210: sixth giant-bar row y2000 (200x80 bars). Subdivides the
++ * PE_init_printf-return -> configure_late_regs-return window (836->884)
++ * that 0209 proved contains the dead point (R1/R2 out, R3 dark). */
++#define C190_BAR(px, col) do {                                                \
++	volatile uint32_t *fb190 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb190 >= 0x10000000ul) {                                \
++		for (unsigned int r190 = 0; r190 < 80; r190++) {                  \
++			volatile uint32_t *p190 = fb190 +                           \
++			    (2000u + r190) * 1080u + (px);                         \
++			for (unsigned int c190 = 0; c190 < 200; c190++)              \
++				p190[c190] = (col);                                   \
+ 		}                                                                 \
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+@@ -982,9 +998,13 @@
+ 
+ 	cpu_machine_idle_init(TRUE);
+ 	C178_BLK(240, 0xffffff20u); /* 0178-BE: cpu_machine_idle_init returned */
++	/* 0210-T1: cpu_machine_idle_init returned (y2000 x40 PURE RED) */
++	C190_BAR(40, 0xffff0000u);
+ 
+ 	PE_init_platform(TRUE, &BootCpuData);
+ 	C178_BLK(340, 0xff20ff20u); /* 0178-BF: PE_init_platform(TRUE) returned */
++	/* 0210-T2: PE_init_platform returned (y2000 x240 PURE GREEN) */
++	C190_BAR(240, 0xff00ff00u);
+ 
+ #if __arm64__
+ 	C179_BLK(60, 0xffff2020u);  /* 0179-BJ: entered arm_init dead zone */
+@@ -999,12 +1019,16 @@
+ 	C180_BLK(140, 0xffffa020u);
+ 
+ 	C179_BLK(240, 0xffffff20u); /* 0179-BL: cpu_config_correct check passed */
++	/* 0210-T3: cpu_config_correct check passed (y2000 x440 PURE BLUE) */
++	C190_BAR(440, 0xff0000ffu);
+ 	/* 0198-CC: cpu_config_correct check passed (y350 x240 yellow) */
+ 	C180_BLK(240, 0xffffff20u);
+ 	ml_map_cpu_pio();
+ 	/* 0198-CD: ml_map_cpu_pio called (y350 x340 green) */
+ 	C180_BLK(340, 0xff20ff20u);
+ 	C178_BLK(440, 0xff20ffffu); /* 0178-BG: ml_map_cpu_pio returned */
++	/* 0210-T4: ml_map_cpu_pio returned (y2000 x640 PURE MAGENTA) */
++	C190_BAR(640, 0xffff00ffu);
+ 	C179_BLK(340, 0xff20ff20u); /* 0179-BM: ml_map_cpu_pio returned */
+ 	/* 0198-CE: ml_map_cpu_pio returned (y350 x440 cyan) */
+ 	C180_BLK(440, 0xff20ffffu);
+@@ -1013,6 +1037,8 @@
+ 	/* 0199-PA: passed CF, before BN (y450 x740 yellow) */
+ 	C177_BLK(740, 0xffffff20u);
+ 	C180_BLK(500, 0xffff2020u); /* 0180-BN: before configure_late_apple_regs */
++	/* 0210-T5: before configure_late_apple_regs (y2000 x840 PURE YELLOW) */
++	C190_BAR(840, 0xffffff00u);
+ 
+ #if APPLE_ARM64_ARCH_FAMILY
+ 	/* 0199-PB: about to call configure_late_apple_regs (y450 x840 cyan) */
+@@ -1021,6 +1047,8 @@
+ #endif
+ 	/* 0199-PC: configure_late_apple_regs returned (y450 x940 magenta) */
+ 	C177_BLK(940, 0xffff20ffu);
++	/* 0210-T6: configure_late_apple_regs returned (y2000 x1040 PURE WHITE) */
++	C190_BAR(1040, 0xffffffffu);
+ 	/* 0209-R3: reached configure_late_apple_regs region (y1260 x440 PURE BLUE) */
+ 	C189_BAR(440, 0xff0000ffu);
+ 	/* 0206-N3: configure_late_apple_regs returned (y1900 x440 PURE BLUE) */
