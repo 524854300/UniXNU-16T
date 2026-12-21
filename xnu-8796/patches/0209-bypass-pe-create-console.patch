@@ -1,0 +1,57 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -811,6 +811,22 @@
+ 			    (1420u + r188) * 1080u + (px);                         \
+ 			for (unsigned int c188 = 0; c188 < 200; c188++)              \
+ 				p188[c188] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
++/* 0209: fifth giant-bar row y1260 (200x80 bars), clean gap between UEFI
++ * card grid (y1000-1200) and M row (y1340). Proves execution past the
++ * PE_create_console() bypass that 0208 pinned as the dead point. */
++#define C189_BAR(px, col) do {                                                \
++	volatile uint32_t *fb189 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb189 >= 0x10000000ul) {                                \
++		for (unsigned int r189 = 0; r189 < 80; r189++) {                  \
++			volatile uint32_t *p189 = fb189 +                           \
++			    (1260u + r189) * 1080u + (px);                         \
++			for (unsigned int c189 = 0; c189 < 200; c189++)              \
++				p189[c189] = (col);                                   \
+ 		}                                                                 \
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+@@ -936,7 +952,12 @@
+ 	C178_BLK(940, 0xffff20ffu);
+ 	/* 0208-Q2: before PE_create_console (y1420 x240 PURE GREEN) */
+ 	C188_BAR(240, 0xff00ff00u);
+-	PE_create_console();
++	/* 0209: PE_create_console() hangs on 16T (Q2 before it OUT, Q3 after it
++	 * DARK in 0208 photo). Bypass it: skip console creation, keep the early
++	 * framebuffer console alive for probing. */
++	cepheus_early_mark(22, "PE_create_console skipped");
++	/* 0209-R1: PE_create_console bypassed (y1260 x40 PURE RED) */
++	C189_BAR(40, 0xffff0000u);
+ 	C178_BLK(60, 0xffff2020u);  /* 0178-BC: PE_create_console returned */
+ 	/* 0208-Q3: PE_create_console returned (y1420 x440 PURE BLUE) */
+ 	C188_BAR(440, 0xff0000ffu);
+@@ -948,6 +969,8 @@
+ 	/* 0206-N2: PE_init_printf returned (y1900 x240 PURE GREEN) */
+ 	C186_BAR(240, 0xff00ff00u);
+ 	C178_BLK(140, 0xffffa020u); /* 0178-BD: PE_init_printf returned */
++	/* 0209-R2: PE_init_printf returned, console setup passed (y1260 x240 PURE GREEN) */
++	C189_BAR(240, 0xff00ff00u);
+ 	/* 0208-Q4: PE_init_printf returned (y1420 x640 PURE MAGENTA) */
+ 	C188_BAR(640, 0xffff00ffu);
+ 
+@@ -998,6 +1021,8 @@
+ #endif
+ 	/* 0199-PC: configure_late_apple_regs returned (y450 x940 magenta) */
+ 	C177_BLK(940, 0xffff20ffu);
++	/* 0209-R3: reached configure_late_apple_regs region (y1260 x440 PURE BLUE) */
++	C189_BAR(440, 0xff0000ffu);
+ 	/* 0206-N3: configure_late_apple_regs returned (y1900 x440 PURE BLUE) */
+ 	C186_BAR(440, 0xff0000ffu);
+ 	C180_BLK(560, 0xffffa020u); /* 0180-BO: configure_late_apple_regs returned */

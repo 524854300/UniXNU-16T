@@ -701,7 +701,8 @@ jobs:
             0205-giant-isolated-bars \
             0206-subdivide-giant-bars \
             0207-subdivide-n1n2 \
-            0208-subdivide-m3m4
+            0208-subdivide-m3m4 \
+            0209-bypass-pe-create-console
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
