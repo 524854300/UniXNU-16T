@@ -1,0 +1,70 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -765,6 +765,22 @@
+ 		__asm__ volatile("dsb sy" ::: "memory");                          \
+ 	}                                                                      \
+ } while (0)
++/* 0206: second giant-bar row y1900 (200x80 bars, 5 nodes). Subdivides the
++ * arm_vm_init-return -> dram-bypass window that 0205 proved contains the
++ * real dead point (BAR A out, BAR B dark). Different y from 0205 bars. */
++#define C186_BAR(px, col) do {                                                \
++	volatile uint32_t *fb186 =                                            \
++	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
++	if ((uintptr_t)fb186 >= 0x10000000ul) {                                \
++		for (unsigned int r186 = 0; r186 < 80; r186++) {                  \
++			volatile uint32_t *p186 = fb186 +                           \
++			    (1900u + r186) * 1080u + (px);                         \
++			for (unsigned int c186 = 0; c186 < 200; c186++)              \
++				p186[c186] = (col);                                   \
++		}                                                                 \
++		__asm__ volatile("dsb sy" ::: "memory");                          \
++	}                                                                      \
++} while (0)
+ 	cepheus_early_mark(7, "entering arm_vm_init");
+ 	arm_vm_init(xmaxmem, args);
+ 	C165_BLK(940, 0xff20ff80u);    /* 0165-Q: arm_vm_init returned */
+@@ -793,6 +809,8 @@
+ 	C177_BLK(540, 0xffff20ffu); /* 0192-CA: serial_init bypassed (y450 x540 magenta) */
+ 	const unsigned int serial_exists = 0;
+ 	cepheus_early_mark(19, "serial_init returned");
++	/* 0206-N1: serial_init bypass done (y1900 x40 PURE RED) */
++	C186_BAR(40, 0xffff0000u);
+ 	C177_BLK(240, 0xffffff20u); /* 0177-AZ: serial_init returned */
+ 	/*
+ 	 * framebuffer serial console is registered: hand the screen over now.
+@@ -879,6 +897,8 @@
+ 
+ 	/* setup console output */
+ 	PE_init_printf(FALSE);
++	/* 0206-N2: PE_init_printf returned (y1900 x240 PURE GREEN) */
++	C186_BAR(240, 0xff00ff00u);
+ 	C178_BLK(140, 0xffffa020u); /* 0178-BD: PE_init_printf returned */
+ 
+ #if __arm64__
+@@ -928,6 +948,8 @@
+ #endif
+ 	/* 0199-PC: configure_late_apple_regs returned (y450 x940 magenta) */
+ 	C177_BLK(940, 0xffff20ffu);
++	/* 0206-N3: configure_late_apple_regs returned (y1900 x440 PURE BLUE) */
++	C186_BAR(440, 0xff0000ffu);
+ 	C180_BLK(560, 0xffffa020u); /* 0180-BO: configure_late_apple_regs returned */
+ 	/* 0200-PA: passed configure_late_apple_regs (y690 x60 red) */
+ 	C181_BLK(60, 0xffff2020u);
+@@ -936,6 +958,8 @@
+ 
+ 	C180_BLK(620, 0xffffff20u); /* 0180-BP: before cpu_timebase_init */
+ 	cpu_timebase_init(TRUE);
++	/* 0206-N4: cpu_timebase_init returned (y1900 x640 PURE MAGENTA) */
++	C186_BAR(640, 0xffff00ffu);
+ 	C178_BLK(540, 0xff2020ffu); /* 0178-BH: cpu_timebase_init returned */
+ 	/* 0200-PB: cpu_timebase_init returned (y690 x140 orange) */
+ 	C181_BLK(140, 0xffffa020u);
+@@ -982,6 +1006,8 @@
+ 	}
+ 	/* 0200-PH: SecureDTGetProperty(dram-base) passed (y730 x140 orange) */
+ 	C182_BLK(140, 0xffffa020u);
++	/* 0206-N5: SecureDT dram-base passed (y1900 x840 PURE YELLOW) */
++	C186_BAR(840, 0xffffff00u);
+ 	/* 0202-PN: after dram-base, before bypass block (y730 x740 yellow) */
+ 	C182_BLK(740, 0xffffff20u);
+ 	/* 0203-CA: reached bypass block, isolated row (y770 x60 red) */

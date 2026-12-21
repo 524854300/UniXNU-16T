@@ -698,7 +698,8 @@ jobs:
             0202-16t-dram-size-bypass-fine-probe \
             0203-16t-isolated-dram-tail-probe \
             0204-16t-bypass-early-random \
-            0205-giant-isolated-bars
+            0205-giant-isolated-bars \
+            0206-subdivide-giant-bars
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
