@@ -1,0 +1,24 @@
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -491,13 +491,14 @@
+ 		}
+ 	}
+ 	if (__improbable((va < gVirtBase) || (((vm_address_t)(va) - gVirtBase) >= gPhysSize))) {
+-		/* 0213: expose the caller of ml_static_vtop() so the 0010 early-fb
+-		 * panic hook prints it.  LR = return address in the caller, LR-4
+-		 * = the bl instruction site.  Reverse-asm to name the function
+-		 * that passed a physical address here. */
+-		void *__cph_lr = __builtin_return_address(0);
+-		panic("CALLER LR=0x%p CALL=0x%p %s: illegal VA: %p; virt base 0x%llx, size 0x%llx",
+-		    __cph_lr, (void *)((uintptr_t)__cph_lr - 4), __func__,
++		/* 0214: 0213's LR(0) only named ml_static_vtop.cold.1's `bl cold`
++		 * return site. Walk the x29 frame chain to reach the REAL caller:
++		 * LR1 = caller of ml_static_vtop, LR2 = one frame further up. */
++		void *__cph_lr0 = __builtin_return_address(0);
++		void *__cph_lr1 = __builtin_return_address(1);
++		void *__cph_lr2 = __builtin_return_address(2);
++		panic("LR0=0x%p LR1=0x%p LR2=0x%p BADVA=0x%p %s: illegal VA: %p; virt base 0x%llx, size 0x%llx",
++		    __cph_lr0, __cph_lr1, __cph_lr2, (void*)va, __func__,
+ 		    (void*)va, (unsigned long long)gVirtBase, (unsigned long long)gPhysSize);
+ 	}
+ 	return (vm_address_t)(va) - gVirtBase + gPhysBase;
