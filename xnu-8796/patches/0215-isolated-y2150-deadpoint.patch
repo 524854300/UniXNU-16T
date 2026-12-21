@@ -1,73 +1,73 @@
 --- a/osfmk/arm/arm_init.c
 +++ b/osfmk/arm/arm_init.c
-@@ -859,6 +859,23 @@
- 			    (1240u + r191) * 1080u + (px);                         \
- 			for (unsigned int c191 = 0; c191 < 200; c191++)              \
- 				p191[c191] = (col);                                   \
+@@ -875,6 +875,23 @@
+ 			    (2100u + r192) * 1080u + (px);                         \
+ 			for (unsigned int c192 = 0; c192 < 200; c192++)              \
+ 				p192[c192] = (col);                                   \
 +		}                                                                 \
 +		__asm__ volatile("dsb sy" ::: "memory");                          \
 +	}                                                                      \
 +} while (0)
-+/* 0215: eighth giant-bar row y2150 (200x80 bars). Isolated row to pin the
-+ * PE_init_platform(TRUE)-return -> ml_map_cpu_pio dead point. All probes are
-+ * on the straight-line path (no if-branch) with volatile writes + dsb, so the
-+ * compiler cannot remove them; y2150 does not overlap any existing row. */
-+#define C192_BAR(px, col) do {                                                \
-+	volatile uint32_t *fb192 =                                            \
++/* 0215b: ninth giant-bar row y2150 (200x80 bars). Isolated row to pin the
++ * PE_init_platform(TRUE)-return -> ml_map_cpu_pio dead point. C193 (C192 is
++ * 0212's y2100 row). All probes are on the straight-line path (no if-branch)
++ * with volatile writes + dsb, so the compiler cannot remove them. */
++#define C193_BAR(px, col) do {                                                \
++	volatile uint32_t *fb193 =                                            \
 +	    (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;               \
-+	if ((uintptr_t)fb192 >= 0x10000000ul) {                                \
-+		for (unsigned int r192 = 0; r192 < 80; r192++) {                  \
-+			volatile uint32_t *p192 = fb192 +                           \
-+			    (2150u + r192) * 1080u + (px);                         \
-+			for (unsigned int c192 = 0; c192 < 200; c192++)              \
-+				p192[c192] = (col);                                   \
++	if ((uintptr_t)fb193 >= 0x10000000ul) {                                \
++		for (unsigned int r193 = 0; r193 < 80; r193++) {                  \
++			volatile uint32_t *p193 = fb193 +                           \
++			    (2150u + r193) * 1080u + (px);                         \
++			for (unsigned int c193 = 0; c193 < 200; c193++)              \
++				p193[c193] = (col);                                   \
  		}                                                                 \
  		__asm__ volatile("dsb sy" ::: "memory");                          \
  	}                                                                      \
-@@ -1016,11 +1033,15 @@
+@@ -1032,11 +1049,15 @@
  	C178_BLK(240, 0xffffff20u); /* 0178-BE: cpu_machine_idle_init returned */
  	/* 0210-T1: cpu_machine_idle_init returned (y2000 x40 PURE RED) */
  	C190_BAR(40, 0xffff0000u);
 +	/* 0215-W1: cpu_machine_idle_init returned (y2150 x40 RED) */
-+	C192_BAR(40, 0xffff0000u);
++	C193_BAR(40, 0xffff0000u);
  
  	PE_init_platform(TRUE, &BootCpuData);
  	C178_BLK(340, 0xff20ff20u); /* 0178-BF: PE_init_platform(TRUE) returned */
  	/* 0210-T2: PE_init_platform returned (y2000 x240 PURE GREEN) */
  	C190_BAR(240, 0xff00ff00u);
 +	/* 0215-W2: PE_init_platform(TRUE) returned (y2150 x240 GREEN) */
-+	C192_BAR(240, 0xff00ff00u);
++	C193_BAR(240, 0xff00ff00u);
  
  #if __arm64__
  	C179_BLK(60, 0xffff2020u);  /* 0179-BJ: entered arm_init dead zone */
-@@ -1031,6 +1052,8 @@
- 	extern bool cpu_config_correct;
+@@ -1051,6 +1072,8 @@
+ 	C192_BAR(240, 0xff00ff00u);
  	/* 0211-U2: cpu_config_correct extern read (y1240 x240 PURE GREEN) */
  	C191_BAR(240, 0xff00ff00u);
 +	/* 0215-W3: after cpu_config_correct extern read (y2150 x440 BLUE) */
-+	C192_BAR(440, 0xff0000ffu);
++	C193_BAR(440, 0xff0000ffu);
  	/* 0211: bypass cpu_config_correct panic -- 0210 photo T2 out/T3 dark,
  	 * screen text showed 'CEPHEUS EARLY PANIC: ml_static_vtop: illegal'.
  	 * Force the check to pass so execution can proceed to the next nodes. */
-@@ -1044,8 +1067,12 @@
+@@ -1066,8 +1089,12 @@
  	C191_BAR(440, 0xff0000ffu);
  
  	C179_BLK(240, 0xffffff20u); /* 0179-BL: cpu_config_correct check passed */
 +	/* 0215-W5: immediately before ml_map_cpu_pio() (y2150 x840 YELLOW) */
-+	C192_BAR(840, 0xffffff00u);
++	C193_BAR(840, 0xffffff00u);
  	/* 0211-U4: cpu_config_correct check passed (y1240 x640 PURE MAGENTA) */
  	C191_BAR(640, 0xffff00ffu);
 +	/* 0215-W4: cpu_config_correct check passed (y2150 x640 MAGENTA) */
-+	C192_BAR(640, 0xffff00ffu);
++	C193_BAR(640, 0xffff00ffu);
  	/* 0210-T3: cpu_config_correct check passed (y2000 x440 PURE BLUE) */
  	C190_BAR(440, 0xff0000ffu);
  	/* 0198-CC: cpu_config_correct check passed (y350 x240 yellow) */
-@@ -1056,6 +1083,8 @@
- 	C178_BLK(440, 0xff20ffffu); /* 0178-BG: ml_map_cpu_pio returned */
+@@ -1080,6 +1107,8 @@
+ 	C192_BAR(640, 0xffff00ffu);
  	/* 0210-T4: ml_map_cpu_pio returned (y2000 x640 PURE MAGENTA) */
  	C190_BAR(640, 0xffff00ffu);
 +	/* 0215-W6: ml_map_cpu_pio returned (y2150 x1040 WHITE) */
-+	C192_BAR(1040, 0xffffffffu);
++	C193_BAR(1040, 0xffffffffu);
  	C179_BLK(340, 0xff20ff20u); /* 0179-BM: ml_map_cpu_pio returned */
  	/* 0198-CE: ml_map_cpu_pio returned (y350 x440 cyan) */
  	C180_BLK(440, 0xff20ffffu);
