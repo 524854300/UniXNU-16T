@@ -1,0 +1,44 @@
+diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
+--- a/osfmk/arm64/machine_routines.c
++++ b/osfmk/arm64/machine_routines.c
+@@ -1137,34 +1137,18 @@
+ 	return &topology_info;
+ }
+ 
+ void
+ ml_map_cpu_pio(void)
+ {
+-	unsigned int i;
+-
+-	for (i = 0; i < topology_info.num_cpus; i++) {
+-		ml_topology_cpu_t *cpu = &topology_info.cpus[i];
+-		if (cpu->cpu_IMPL_pa) {
+-			cpu->cpu_IMPL_regs = (vm_offset_t)ml_io_map(cpu->cpu_IMPL_pa, cpu->cpu_IMPL_len);
+-			cpu->coresight_regs = (vm_offset_t)ml_io_map(cpu->coresight_pa, cpu->coresight_len);
+-		}
+-		if (cpu->cpu_UTTDBG_pa) {
+-			cpu->cpu_UTTDBG_regs = (vm_offset_t)ml_io_map(cpu->cpu_UTTDBG_pa, cpu->cpu_UTTDBG_len);
+-		}
+-	}
+-
+-	for (i = 0; i < topology_info.num_clusters; i++) {
+-		ml_topology_cluster_t *cluster = &topology_info.clusters[i];
+-		if (cluster->acc_IMPL_pa) {
+-			cluster->acc_IMPL_regs = (vm_offset_t)ml_io_map(cluster->acc_IMPL_pa, cluster->acc_IMPL_len);
+-		}
+-		if (cluster->cpm_IMPL_pa) {
+-			cluster->cpm_IMPL_regs = (vm_offset_t)ml_io_map(cluster->cpm_IMPL_pa, cluster->cpm_IMPL_len);
+-		}
+-	}
++	/* 0223: 16T is Qualcomm. The Apple-only CPU regs (cpu-impl-reg,
++	 * coresight-reg, cpu-uttdbg-reg, acc/cpm-impl-reg) in the EDT point to
++	 * addresses that cannot be mapped here -> io_map/pmap_map_bd panic.
++	 * Qualcomm never uses these Apple debug/power regs, so skip mapping
++	 * them entirely; the *_regs pointers stay 0 (consumers are all under
++	 * APPLE_ARM64_ARCH_FAMILY and do not run on this platform). */
+ }
+ 
+ unsigned int
+ ml_get_cpu_count(void)
+ {
+ 	return topology_info.num_cpus;

@@ -715,7 +715,8 @@ jobs:
             0219-bootstrap-stage-fb-trace \
             0220-bootstrap-stage-fb-trace-v2 \
             0221-bootstrap-physical-progress-bar \
-            0222-bypass-pmap-map-bd-panic
+            0222-bypass-pmap-map-bd-panic \
+            0223-bypass-ml-map-cpu-pio
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
