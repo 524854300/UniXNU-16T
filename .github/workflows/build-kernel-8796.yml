@@ -712,7 +712,8 @@ jobs:
             0216-ml-static-vtop-pa-passthrough \
             0217-bypass-pe-init-platform-true \
             0218-bypass-pe-init-fiq \
-            0219-bootstrap-stage-fb-trace
+            0219-bootstrap-stage-fb-trace \
+            0220-bootstrap-stage-fb-trace-v2
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

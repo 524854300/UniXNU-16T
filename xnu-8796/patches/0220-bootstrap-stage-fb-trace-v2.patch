@@ -1,0 +1,36 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -806,18 +806,29 @@
+ 	uintptr_t a[4] = { 0 };
+ 	strncpy((char *)a, message, sizeof(a));
+ 	KERNEL_DEBUG_EARLY(TRACE_INFO_STRING, a[0], a[1], a[2], a[3]);
+ #if defined(CEPHEUS)
+ 	{
++		/* 0220: deterministic FB trace -- fixed row, sequence number, no newline.
++		 * 0219's '\n' hit the (row+1)%rows wrap + clear_row and clobbered the line.
++		 * Overwrite row 0 each time (verified visible at the very top of screen);
++		 * the surviving image = last stage reached + count of stages entered. */
++		static unsigned int kb_seq = 0;
++		unsigned int seq = kb_seq++;
+ 		const char *m = message;
++		extern void cepheus_early_reset_cursor_to(unsigned int row);
++		cepheus_early_reset_cursor_to(0u);
++		cepheus_early_putc('>');
+ 		cepheus_early_putc('K');
+ 		cepheus_early_putc('B');
++		cepheus_early_putc('0' + ((seq / 10u) % 10u));
++		cepheus_early_putc('0' + (seq % 10u));
+ 		cepheus_early_putc(':');
+ 		while (m && *m) {
+ 			cepheus_early_putc(*m++);
+ 		}
+-		cepheus_early_putc('\n');
++		/* no '\n': avoid wrap + clear_row wiping the line */
+ 	}
+ #endif
+ }
+ 
+ #define SIMPLE_STR_LEN (64)
