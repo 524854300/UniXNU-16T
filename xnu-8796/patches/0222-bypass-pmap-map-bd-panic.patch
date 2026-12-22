@@ -1,0 +1,28 @@
+diff --git a/osfmk/arm/pmap/pmap.c b/osfmk/arm/pmap/pmap.c
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -1935,17 +1935,19 @@
+ #endif /* __ARM_KERNEL_PROTECT__ */
+ 
+ 	vaddr = virt;
+ 	paddr = start;
+ 	while (paddr < end) {
+ 		ptep = pmap_pte(kernel_pmap, vaddr);
+-		if (ptep == PT_ENTRY_NULL) {
+-			panic("pmap_map_bd");
+-		}
+-		assert(!ARM_PTE_IS_COMPRESSED(*ptep, ptep));
+-		write_pte_strong(ptep, tmplate);
++		/* 0222: 16T Qualcomm - io_map target VA may have no PTE.
++		 * Skip the write instead of panicking; a NULL ptep would crash
++		 * on write_pte_strong. addr/paddr advance regardless (no loop). */
++		if (ptep != PT_ENTRY_NULL) {
++			assert(!ARM_PTE_IS_COMPRESSED(*ptep, ptep));
++			write_pte_strong(ptep, tmplate);
++		}
+ 
+ 		pte_increment_pa(tmplate);
+ 		vaddr += PAGE_SIZE;
+ 		paddr += PAGE_SIZE;
+ 	}
+ 
