@@ -1,0 +1,22 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -819,12 +819,14 @@
+ 		extern volatile uintptr_t cepheus_marks_fbpa;
+ 		volatile uint32_t *fb221 = (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;
+ 		if ((uintptr_t)fb221 >= 0x10000000ul && seq < 13u) {
+-			unsigned int x0 = 500u + seq * 40u;
+-			unsigned int cell = 40u;
+-			for (unsigned int yy = 2000u; yy < 2000u + cell; yy++) {
++			/* 0225: move bar to photo-visible blank band (y=760), bright red,
++			 * bigger cells. 0221's y=2000 sat below the photographed area. */
++			unsigned int x0 = 150u + seq * 70u;
++			unsigned int cell = 50u;
++			for (unsigned int yy = 760u; yy < 760u + cell; yy++) {
+ 				volatile uint32_t *row = fb221 + yy * 1080u;
+ 				for (unsigned int xx = x0; xx < x0 + cell; xx++) {
+-					row[xx] = 0xfff4f028u;  /* bright yellow-white */
++					row[xx] = 0xffff2020u;  /* bright red */
+ 				}
+ 			}
+ 			__asm__ volatile("dsb sy" ::: "memory");
