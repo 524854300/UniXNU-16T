@@ -1,0 +1,16 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -1052,7 +1052,12 @@
+ 	/* 0215-W1: cpu_machine_idle_init returned (y2150 x40 RED) */
+ 	C193_BAR(40, 0xffff0000u);
+ 
+-	PE_init_platform(TRUE, &BootCpuData);
++	/* 0217: bypass PE_init_platform(TRUE). Its TRUE branch only calls
++	 * pe_arm_init_interrupts() + pe_arm_init_debug() -- Apple-platform GIC/DT
++	 * setup that silently hangs on the 16T Qualcomm port (0216 photo: W1 lit,
++	 * W2 dark, no panic). W2 below stays as the proof: if it lights, the bypass
++	 * worked and execution moved past this point. */
++	if (0) PE_init_platform(TRUE, &BootCpuData);
+ 	C178_BLK(340, 0xff20ff20u); /* 0178-BF: PE_init_platform(TRUE) returned */
+ 	/* 0210-T2: PE_init_platform returned (y2000 x240 PURE GREEN) */
+ 	C190_BAR(240, 0xff00ff00u);

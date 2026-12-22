@@ -709,7 +709,8 @@ jobs:
             0213-ml-static-vtop-lr-probe \
             0214-ml-static-vtop-lr1-probe \
             0215-isolated-y2150-deadpoint \
-            0216-ml-static-vtop-pa-passthrough
+            0216-ml-static-vtop-pa-passthrough \
+            0217-bypass-pe-init-platform-true
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
