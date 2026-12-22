@@ -1,0 +1,54 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -806,29 +806,31 @@
+ 	uintptr_t a[4] = { 0 };
+ 	strncpy((char *)a, message, sizeof(a));
+ 	KERNEL_DEBUG_EARLY(TRACE_INFO_STRING, a[0], a[1], a[2], a[3]);
+ #if defined(CEPHEUS)
+ 	{
+-		/* 0220: deterministic FB trace -- fixed row, sequence number, no newline.
+-		 * 0219's '\n' hit the (row+1)%rows wrap + clear_row and clobbered the line.
+-		 * Overwrite row 0 each time (verified visible at the very top of screen);
+-		 * the surviving image = last stage reached + count of stages entered. */
++		/* 0221: physical-direct-write progress bar. The early-console text
++		 * channel (putc/early_fb/early_disabled) is unreliable here; use the
++		 * same VA=PA framebuffer pointer the color-block probes use, which is
++		 * still mapped after the TTBR0 switch (0108 copied L1[0]). Each
++		 * bootstrap stage lights one 40x40 cell on the EMPTY right half of the
++		 * screen (x>=500,y2000+). Lit-cell count = stages entered. */
+ 		static unsigned int kb_seq = 0;
+ 		unsigned int seq = kb_seq++;
+-		const char *m = message;
+-		extern void cepheus_early_reset_cursor_to(unsigned int row);
+-		cepheus_early_reset_cursor_to(0u);
+-		cepheus_early_putc('>');
+-		cepheus_early_putc('K');
+-		cepheus_early_putc('B');
+-		cepheus_early_putc('0' + ((seq / 10u) % 10u));
+-		cepheus_early_putc('0' + (seq % 10u));
+-		cepheus_early_putc(':');
+-		while (m && *m) {
+-			cepheus_early_putc(*m++);
+-		}
+-		/* no '\n': avoid wrap + clear_row wiping the line */
++		extern volatile uintptr_t cepheus_marks_fbpa;
++		volatile uint32_t *fb221 = (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;
++		if ((uintptr_t)fb221 >= 0x10000000ul && seq < 13u) {
++			unsigned int x0 = 500u + seq * 40u;
++			unsigned int cell = 40u;
++			for (unsigned int yy = 2000u; yy < 2000u + cell; yy++) {
++				volatile uint32_t *row = fb221 + yy * 1080u;
++				for (unsigned int xx = x0; xx < x0 + cell; xx++) {
++					row[xx] = 0xfff4f028u;  /* bright yellow-white */
++				}
++			}
++			__asm__ volatile("dsb sy" ::: "memory");
++		}
+ 	}
+ #endif
+ }
+ 
+ #define SIMPLE_STR_LEN (64)
