@@ -1,0 +1,40 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -792,16 +792,34 @@
+ 	uintptr_t arg4)
+ {
+ 	kernel_debug_flags(debugid, arg1, arg2, arg3, arg4, KDBG_FLAG_FILTERED);
+ }
+ 
++/* 0219: draw bootstrap stage names onto the firmware framebuffer. The early
++ * console putc() is a direct FB write (no console/font-map dependency) and
++ * stays live because 0192 forced serial_exists=0. This is the single hook
++ * every kernel_bootstrap()/kernel_bootstrap_thread() stage passes through. */
++extern void cepheus_early_putc(char c);
++
+ void
+ kernel_debug_string_early(const char *message)
+ {
+ 	uintptr_t a[4] = { 0 };
+ 	strncpy((char *)a, message, sizeof(a));
+ 	KERNEL_DEBUG_EARLY(TRACE_INFO_STRING, a[0], a[1], a[2], a[3]);
++#if defined(CEPHEUS)
++	{
++		const char *m = message;
++		cepheus_early_putc('K');
++		cepheus_early_putc('B');
++		cepheus_early_putc(':');
++		while (m && *m) {
++			cepheus_early_putc(*m++);
++		}
++		cepheus_early_putc('\n');
++	}
++#endif
+ }
+ 
+ #define SIMPLE_STR_LEN (64)
+ static_assert(SIMPLE_STR_LEN % sizeof(uintptr_t) == 0);
+ 
