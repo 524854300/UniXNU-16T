@@ -1,0 +1,32 @@
+diff --git a/osfmk/arm/pmap/pmap.c b/osfmk/arm/pmap/pmap.c
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -1882,21 +1882,19 @@
+ #endif /* __ARM_KERNEL_PROTECT__ */
+ 
+ 	vaddr = virt;
+ 	paddr = start;
+ 	while (paddr < end) {
+ 		ptep = pmap_pte(kernel_pmap, vaddr);
+-		if (ptep == PT_ENTRY_NULL) {
+-			panic("%s: no PTE for vaddr=%p, "
+-			    "virt=%p, start=%p, end=%p, prot=0x%x, options=0x%x",
+-			    __FUNCTION__, (void*)vaddr,
+-			    (void*)virt, (void*)start, (void*)end, prot, options);
+-		}
+-
+-		assert(!ARM_PTE_IS_COMPRESSED(*ptep, ptep));
+-		write_pte_strong(ptep, tmplate);
++		/* 0224: 16T Qualcomm - same NULL-PTE skip as 0222, applied to the
++		 * _with_options sibling. io_map (serial/fb/CPU windows) routes here;
++		 * a NULL ptep used to panic. Skip the write, keep advancing. */
++		if (ptep != PT_ENTRY_NULL) {
++			assert(!ARM_PTE_IS_COMPRESSED(*ptep, ptep));
++			write_pte_strong(ptep, tmplate);
++		}
+ 
+ 		pte_increment_pa(tmplate);
+ 		vaddr += PAGE_SIZE;
+ 		paddr += PAGE_SIZE;
+ 	}
+ 
