@@ -1,0 +1,26 @@
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -1827,7 +1827,22 @@
+ 	b.ne	Lan262_row
+ 	dsb	sy
+ Lan262_skip:
+-	b		EXT(arm_init)
++	/* 0230: cold-boot KVA window switch.
++	 * 0226 pinned x22-x23 = linkVA-loadPA and create_bootstrap_mapping
++	 * (x14=x22, x15=x23) built the bootstrap KVA table covering the linked
++	 * kernel. The 0010z PC-relative b EXT(arm_init) keeps PC in the V=P
++	 * physical window (0229 LR = PA 0xc52d4328), so every adrp/global
++	 * resolves to PA and pointer-packing panics. Branch absolutely to
++	 * arm_init's KVA to actually switch the CPU into the KVA window.
++	 * x0 = boot_args KVA (arm_init arg0); x16 = arm_init KVA target.
++	 */
++	add	x0, x20, x22
++	sub	x0, x0, x23
++	adrp	x16, EXT(arm_init)@page
++	add	x16, x16, EXT(arm_init)@pageoff
++	add	x16, x16, x22
++	sub	x16, x16, x23
++	br	x16
+ #endif
+ Ltrampoline:
+ 	// Load VA of the trampoline
