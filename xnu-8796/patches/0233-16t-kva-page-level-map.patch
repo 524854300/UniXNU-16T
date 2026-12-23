@@ -1,0 +1,67 @@
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -856,6 +856,64 @@
+ 	lsr		x5,  x24, #(ARM_TT_L2_SHIFT)
+ 	create_bootstrap_mapping x14, x15, x5, x3, x2, x9, x10, x11, x12, x13
+ 
++#if defined(CEPHEUS)
++	/*
++	 * 0233: 16KB page-level KVA map for the linked kernel.
++	 *
++	 * 0226 pinned x22=linkVA (0xfffffe0007004000) and x23=loadPA
++	 * (0xc4804000), so the true VA-PA offset is 0xfffffdff42800000, whose
++	 * low 25 bits = 0x800000 (8MB remainder). create_bootstrap_mapping maps
++	 * in 32MB L2 blocks (ARM_TT_L2_SHIFT=25): the effective offset is
++	 * VAblk(x14) - PAblk(x15), ALWAYS a multiple of 32MB, so it CANNOT
++	 * express this 8MB remainder. 0226/0230/0231/0232 therefore fetched
++	 * from the wrong PA on `br x16` and took an instruction-fetch fault
++	 * (0231/0232 white arrival block never appeared).
++	 *
++	 * Replace KVA L2 slots 2..5 (VA 0xfffffe0004000000..0xfffffe000c000000,
++	 * covering the entire linked kernel + boot_args KVA) with 4 L3 page
++	 * tables of 2048 x 16KB PTEs each, mapping each 16KB page to its exact
++	 * physical page PA = VA - (x22 - x23) = VA + (x23 - x22). 16KB pages
++	 * can express the 8MB remainder because the offset is 16KB-aligned.
++	 *
++	 * At this point x2 = KVA L2 table base (last page allocated by the
++	 * KVA create_bootstrap_mapping above). All writes are physical (V=P,
++	 * MMU still off); x20/x21/x22/x23/x24/x25 are preserved.
++	 */
++	mov	x9, x2				// x9 = KVA L2 table base
++	add	x2, x2, PGBYTES
++	mov	x10, x2				// x10 = L3 table #0 (slot 2)
++	add	x2, x2, PGBYTES
++	add	x2, x2, PGBYTES
++	add	x2, x2, PGBYTES			// reserve 3 more L3 pages
++	MOV64	x12, 0x0000fffffffff000		// ARM_TTE_TABLE_MASK
++	MOV64	x13, 0x3				// ARM_TTE_BOOT_TABLE (VALID|TYPE_TABLE, executable)
++	MOV64	x14, 0x0000ffffffffc000		// L3 PTE PA mask (16KB page, PA[47:14])
++	MOV64	x15, 0x603				// ARM_PTE_BOOT_PAGE (VALID|SH|AF, WRITEBACK, executable)
++	sub	x8, x23, x22				// x8 = -(VA-PA offset); PA = VA + x8
++	MOV64	x6, 0xfffffe0004000000		// VA base of L2 slot 2
++	mov	x7, #2				// L2 slot index 2..5
++	mov	x5, x10				// current L3 table base
++L0233_slot:
++	and	x0, x5, x12
++	orr	x0, x0, x13
++	str	x0, [x9, x7, lsl #(TTE_SHIFT)]	// KVA L2[slot] -> L3 table
++	add	x4, x6, x8				// PA base of this 32MB VA block
++	mov	x0, x5				// PTE write pointer
++	mov	x1, #2048				// 2048 x 16KB = 32MB
++L0233_pte:
++	and	x3, x4, x14
++	orr	x3, x3, x15
++	str	x3, [x0], #(1 << TTE_SHIFT)
++	add	x4, x4, #0x4000
++	subs	x1, x1, #1
++	b.ne	L0233_pte
++	add	x5, x5, PGBYTES			// next L3 table
++	MOV64	x0, 0x2000000
++	add	x6, x6, x0				// next VA block (+32MB)
++	add	x7, x7, #1
++	cmp	x7, #6
++	b.ne	L0233_slot
++#endif
+ #if defined(CEPHEUS)
+ 	/*
+ 	 * Splash framebuffer: one 32MB Normal-NC block in the EXISTING V=P

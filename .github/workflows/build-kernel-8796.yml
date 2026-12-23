@@ -722,7 +722,8 @@ jobs:
             0226-16t-kva-virtual-base-reanchor \
             0230-16t-coldboot-kva-window-switch \
             0231-16t-kva-arrival-probe \
-            0232-16t-kva-pa-cursor-align
+            0232-16t-kva-pa-cursor-align \
+            0233-16t-kva-page-level-map
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
