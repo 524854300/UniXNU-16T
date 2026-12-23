@@ -1,17 +1,18 @@
 --- a/osfmk/arm64/start.s
 +++ b/osfmk/arm64/start.s
-@@ -913,6 +913,15 @@
+@@ -913,6 +913,16 @@
  	add	x7, x7, #1
  	cmp	x7, #6
  	b.ne	L0233_slot
 +	/* 0234: publish 0233's KVA L2 table PA (x9, still live after the
-+	 * loop) for arm_vm_init to inherit into cpu_ttep's L1[2016].  MMU is
-+	 * OFF here (V=P), so convert the link VA to a physical address with
-+	 * x8 = x23 - x22 (PA = VA + x8) before the store.  Slot [20] (#160)
-+	 * is free; 0010z owns [0]..[16] (#0..#128). */
++	 * loop) for arm_vm_init to inherit into cpu_ttep's L1[2016].  adrp is
++	 * PC-relative: in the V=P physical window the runtime PC is already
++	 * shifted by x8 = x23 - x22 (PA-VA), so adrp+add yields the symbol's
++	 * TRUE physical address 0xc53eedc8 directly -- do NOT add x8 again
++	 * (that gave 0x20182beedc8 -> Data Abort before common_start).
++	 * Slot [20] (#160) is free; 0010z owns [0]..[16] (#0..#128). */
 +	adrp	x0, EXT(cepheus_boot_regs)@page
 +	add		x0, x0, EXT(cepheus_boot_regs)@pageoff
-+	add		x0, x0, x8
 +	str		x9, [x0, #160]			// cepheus_boot_regs[20] = 0233 KVA L2 table PA
  #endif
  #if defined(CEPHEUS)
