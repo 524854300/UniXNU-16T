@@ -1,0 +1,32 @@
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -806,6 +806,29 @@
+ 	mov		x4, x0
+ 	mov		x14, x22
+ 	mov		x15, x23
++#if defined(CEPHEUS)
++	/*
++	 * 0232: align the KVA PA cursor so the 32MB-block bootstrap KVA map
++	 * yields the EXACT VA-PA offset of the linked kernel (0xfffffdff42800000).
++	 * create_bootstrap_mapping maps in 32MB blocks (ARM_TT_L2_SHIFT=25):
++	 *   PA = PAblk(x15) + (VA - VAblk(x14))
++	 * so effective offset = VAblk(x14) - PAblk(x15), a multiple of 32MB.
++	 * 0226 pinned x22=linkVA (0xfffffe0007004000, VAblk=0xfffffe0006000000)
++	 * and x23=loadPA (0xc4804000, PAblk=0xc4000000), giving offset
++	 * 0xfffffdff42000000 -- 8MB short of the true 0xfffffdff42800000.
++	 * br x16 then fetched arm_init from PA 0xc5add270 instead of 0xc52dd270
++	 * -> instruction-fetch fault (0231's white arrival block never appeared).
++	 * Set x15 = x23 - (x22 & 0x1ffffff) = 0xc3800000 so PAblk(x15)=0xc3800000
++	 * and VA 0xfffffe0007004000 maps to PA 0xc4804000 exactly. x23 is NOT
++	 * touched, so PA->KVA conversions (x22-x23) stay 0xfffffdff42800000.
++	 *   x9  = 0x1ffffff (32MB block offset mask)
++	 *   x10 = x22 & x9  = 0x1004000 (VA block offset)
++	 *   x15 = x23 - x10 = 0xc3800000 (aligned KVA PA cursor)
++	 */
++	MOV64	x9, 0x1ffffff
++	and	x10, x22, x9
++	sub	x15, x23, x10
++#endif
+ 
+ 	/*
+ 	 * Allocate L1 tables
