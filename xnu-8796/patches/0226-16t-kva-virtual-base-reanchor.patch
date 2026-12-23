@@ -1,0 +1,24 @@
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -781,6 +781,21 @@
+ 	sub		x24, x24, x18
+ 	add		x22, x22, x18
+ 	add		x23, x23, x18
++
++#if defined(CEPHEUS)
++	/*
++	 * 0226: KVA virtual base re-anchor. 16T UEFI hands over a virtBase/
++	 * physBase pair whose difference does NOT equal the kernel linkVA-
++	 * loadPA offset (0xfffffdff42800000). Because start.s derives BOTH
++	 * the KVA cursor (x14=x22) and every PA->KVA conversion (x22-x23)
++	 * from that pair, the bootstrap KVA window misses the kernel link VAs
++	 * entirely (0xff fill) and the whole kernel runs in the V=P physical
++	 * window (0228 LR = PA 0xc52d4328). Pin x22 to the kernel's own
++	 * __TEXT link VA so x22-x23 = linkVA - loadPA and the KVA window
++	 * covers the linked kernel. x23 already equals x0 (loadPA).
++	 */
++	MOV64	x22, 0xfffffe0007004000
++#endif
+ 
+ 	/*
+ 	 * x0  - V=P virtual cursor
