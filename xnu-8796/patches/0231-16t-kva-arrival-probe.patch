@@ -1,0 +1,57 @@
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -1838,8 +1838,8 @@
+ 	 */
+ 	add	x0, x20, x22
+ 	sub	x0, x0, x23
+-	adrp	x16, EXT(arm_init)@page
+-	add	x16, x16, EXT(arm_init)@pageoff
++	adrp	x16, Lkva_arrived@page
++	add	x16, x16, Lkva_arrived@pageoff
+ 	add	x16, x16, x22
+ 	sub	x16, x16, x23
+ 	br	x16
+@@ -1901,6 +1901,43 @@
+ 	/* Return to arm_init() */
+ 	ret
+ 
++/* 0231: KVA-arrival probe. Reached ONLY if 0230's `br x16` actually
++ * switched PC into the KVA window (i.e. the bootstrap KVA table covers
++ * this __TEXT_EXEC address). Draws a pure WHITE 40x40 block at fb(540,1100)
++ * via physical V=P framebuffer write (TTBR0 identity map still live, x20
++ * still holds boot_args PA), then enters arm_init PC-relatively (staying in
++ * whatever window PC is currently in). Distinct from all 0154/0155/0156
++ * probes so it is unambiguous in a photo:
++ *   WHITE block present -> KVA window switch SUCCEEDED, deadlock is downstream
++ *   WHITE block absent  -> `br x16` took an instruction-fetch fault (KVA map bad)
++ */
++	.text
++	.align 2
++Lkva_arrived:
++	ldr	x6, [x20, BA_VIDEO_BASE]
++	ldr	x7, [x20, BA_VIDEO_ROW_BYTES]
++	cbz	x6, Lkva_arrived_done
++	cbz	x7, Lkva_arrived_done
++	MOV64	x11, 1100
++	mul	x11, x11, x7
++	add	x6, x6, x11
++	add	x6, x6, #(540 * 4)
++	MOV64	x12, 0xffffffff
++	mov	x13, #40
++Lkva_arrived_row:
++	mov	x14, #40
++Lkva_arrived_px:
++	str	w12, [x6], #4
++	subs	x14, x14, #1
++	b.ne	Lkva_arrived_px
++	add	x6, x6, x7
++	sub	x6, x6, #(40 * 4)
++	subs	x13, x13, #1
++	b.ne	Lkva_arrived_row
++	dsb	sy
++Lkva_arrived_done:
++	b	EXT(arm_init)
++
+ //#include	"globals_asm.h"
+ 
+ /* vim: set ts=4: */

@@ -720,7 +720,8 @@ jobs:
             0224-bypass-pmap-map-bd-with-options-panic \
             0225-bootstrap-progress-visible-band \
             0226-16t-kva-virtual-base-reanchor \
-            0230-16t-coldboot-kva-window-switch
+            0230-16t-coldboot-kva-window-switch \
+            0231-16t-kva-arrival-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
