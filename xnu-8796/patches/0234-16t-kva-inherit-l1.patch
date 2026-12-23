@@ -1,0 +1,45 @@
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -913,6 +913,15 @@
+ 	add	x7, x7, #1
+ 	cmp	x7, #6
+ 	b.ne	L0233_slot
++	/* 0234: publish 0233's KVA L2 table PA (x9, still live after the
++	 * loop) for arm_vm_init to inherit into cpu_ttep's L1[2016].  MMU is
++	 * OFF here (V=P), so convert the link VA to a physical address with
++	 * x8 = x23 - x22 (PA = VA + x8) before the store.  Slot [20] (#160)
++	 * is free; 0010z owns [0]..[16] (#0..#128). */
++	adrp	x0, EXT(cepheus_boot_regs)@page
++	add		x0, x0, EXT(cepheus_boot_regs)@pageoff
++	add		x0, x0, x8
++	str		x9, [x0, #160]			// cepheus_boot_regs[20] = 0233 KVA L2 table PA
+ #endif
+ #if defined(CEPHEUS)
+ 	/*
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -2322,6 +2322,24 @@
+ 
+ 	arm_vm_physmap_init(args);
+ 	cepheus_early_mark(9, "vm o: physmap init ok");
++	/* 0234: inherit 0233's 16KB page-level KVA L1[2016] into cpu_ttep.
++	 * 0233 (start.s) built 4 L3 page tables covering VA
++	 * 0xfffffe0004000000..0xfffffe000c000000 (kernel text+data+_intstack+
++	 * boot_args KVA) with exact PA = VA - 0xfffffdff42800000 mapping, and
++	 * published its KVA L2 table PA in cepheus_boot_regs[20].  cpu_tte is a
++	 * fresh L1 table whose L1[2016] does not inherit 0233's L2 table, so
++	 * after set_mmu_ttb_alternate(cpu_ttep) the first _intstack access
++	 * (0233 photo: "Invalid kernel stack pointer", FAR=SP=0xfffffe00080bcc80,
++	 * ESR=0x9600004f L3 translation fault) faults.  Point cpu_tte[2016] at
++	 * 0233's L2 table before installing cpu_ttep as TTBR1.  Does not touch
++	 * any of the 127 downgrade patches or cpu_ttep's other L1 entries.
++	 */
++	{
++		extern volatile unsigned long cepheus_boot_regs[24];
++		unsigned l1idx_0234 = (0xfffffe0004000000ULL & ARM_TT_L1_INDEX_MASK) >> ARM_TT_L1_SHIFT;
++		cpu_tte[l1idx_0234] = ((tt_entry_t)(uintptr_t)cepheus_boot_regs[20] & ARM_TTE_TABLE_MASK) |
++		    ARM_TTE_TYPE_TABLE | ARM_TTE_VALID;
++	}
+ 	set_mmu_ttb_alternate(cpu_ttep & TTBR_BADDR_MASK);
+ 	cepheus_early_mark(9, "vm p: ttb alt ok");
+ 	C166_BLK(440, 0xff20ffffu);   /* 0166-V: ttb alt ok (pre switch) */
