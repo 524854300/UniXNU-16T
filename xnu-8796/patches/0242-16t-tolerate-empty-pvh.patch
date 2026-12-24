@@ -1,0 +1,26 @@
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -2769,6 +2769,22 @@
+ 			cepheus_early_string(" LR="); cepheus_early_hex(_lr);
+ 			cepheus_early_putc('\n');
+ 		}
++		/* 0242: tolerate the known-good empty PVH sentinel
++		 * (0x2000000000000000 = bit61 valid + type NULL). 0241 proved the
++		 * caller already cleared *ptep to ARM_PTE_TYPE_FAULT and this page
++		 * has no PV registration to unlink, so return cleanly with false
++		 * out-params instead of panicking. Any other PVH value still panics. */
++		if ((uintptr_t)*pvh == 0x2000000000000000ULL) {
++			extern void cepheus_early_string(const char *);
++			extern void cepheus_early_hex_digits(uintptr_t, unsigned int);
++			extern void cepheus_early_putc(char);
++			cepheus_early_string("\n0242 TOLERATE EMPTY PVH pai=");
++			cepheus_early_hex_digits((uintptr_t)pai, 8);
++			cepheus_early_putc('\n');
++			*is_internal_p = false;
++			*is_altacct_p = false;
++			return;
++		}
+ 		panic("%s: unexpected PV head %p, ptep=%p pmap=%p pvh=%p pai=0x%x",
+ 		    __func__, *pvh, ptep, pmap, pvh, pai);
+ 	}

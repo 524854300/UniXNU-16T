@@ -610,6 +610,12 @@ jobs:
         #             flags/PTE + caller LR (replaces 0240's hard-coded args).
         #             Also exports cepheus_early_string/hex/hex_digits helpers.
         #             Revert by removing 0241 alone.
+        # 0242   16T: tolerate the known-good empty PVH sentinel
+        #             (0x2000000000000000 = bit61 valid + type NULL) at the
+        #             pmap_remove_pv panic branch: caller already cleared the
+        #             PTE to FAULT and there is no PV registration to unlink,
+        #             so return cleanly with false out-params instead of panic.
+        #             Revert by removing 0242 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -764,7 +770,8 @@ jobs:
             0238-16t-restore-pmap-struct-full-clear \
             0239-16t-restore-pmap-phystokv-ptrs \
             0240-16t-pvh-desync-probe \
-            0241-16t-pmap-remove-pv-real-args
+            0241-16t-pmap-remove-pv-real-args \
+            0242-16t-tolerate-empty-pvh
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
