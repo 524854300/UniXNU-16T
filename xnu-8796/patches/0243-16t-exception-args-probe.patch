@@ -1,0 +1,56 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -700,6 +700,52 @@
+ 		}
+ 		cepheus_early_putc('\n');
+ 	}
++	/* 0243: catch the EL1 pc=0 Instruction fetch abort after 0242 tolerance.
++	 * _original_faulting_state is set by _panic_with_thread_kernel_state
++	 * (casal x8, x9, [state]) to x9 = state+8, i.e. the arm_thread_state64_t
++	 * past the 8-byte arm_state_hdr_t: +0xE8 fp(x29), +0xF0 lr(x30),
++	 * +0xF8 sp, +0x100 pc. 0235 STACK walks the panic-time x29 chain;
++	 * here we dump the exception-time state words and walk ITS x29 chain
++	 * to pin down who branched to pc=0. */
++	{
++		extern uint64_t original_faulting_state;
++		const uint64_t _ss = original_faulting_state;
++		cepheus_early_string("\n0243 SS="); cepheus_early_hex(_ss);
++		if (_ss >= 0xfffffe0000000000ULL && _ss < 0xfffffe0010000000ULL) {
++			const uint64_t *_st = (const uint64_t *)_ss;
++			/* raw words around fp/lr/sp/pc to confirm layout */
++			for (unsigned _wi = 0x0e0; _wi <= 0x108; _wi += 8) {
++				cepheus_early_string("\n0243 S+"); cepheus_early_hex_digits(_wi, 4);
++				cepheus_early_string("="); cepheus_early_hex(_st[_wi / 8]);
++			}
++			const uint64_t _fp = _st[0xe8 / 8];
++			const uint64_t _lr = _st[0xf0 / 8];
++			const uint64_t _sp = _st[0xf8 / 8];
++			const uint64_t _pc = _st[0x100 / 8];
++			cepheus_early_string("\n0243 FP="); cepheus_early_hex(_fp);
++			cepheus_early_string(" LR="); cepheus_early_hex(_lr);
++			cepheus_early_string(" SP="); cepheus_early_hex(_sp);
++			cepheus_early_string(" PC="); cepheus_early_hex(_pc);
++			uint64_t _f = _fp;
++			cepheus_early_string("\n0243 STACK:");
++			for (unsigned _bi = 0; _bi < 12; _bi++) {
++				if (_f < 0xfffffe0000000000ULL || _f > 0xfffffe0010000000ULL ||
++				    (_f & 7u)) {
++					break;
++				}
++				uint64_t _rlr = *(const volatile uint64_t *)(_f + 8);
++				uint64_t _nf = *(const volatile uint64_t *)(_f);
++				cepheus_early_string("\n0243 BT"); cepheus_early_dec(_bi);
++				cepheus_early_string("="); cepheus_early_hex(_rlr);
++				cepheus_early_string(" F="); cepheus_early_hex(_f);
++				if (_nf <= _f) {
++					break;
++				}
++				_f = _nf;
++			}
++			cepheus_early_putc('\n');
++		}
++	}
+ 	__asm__ volatile("dsb sy" ::: "memory");
+ }
+ 

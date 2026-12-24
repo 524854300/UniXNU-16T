@@ -616,6 +616,12 @@ jobs:
         #             PTE to FAULT and there is no PV registration to unlink,
         #             so return cleanly with false out-params instead of panic.
         #             Revert by removing 0242 alone.
+        # 0243   16T: diagnostic probe on the EL1 pc=0 Instruction fetch abort.
+        #             Reads _original_faulting_state (exception-time
+        #             arm_thread_state64_t) and walks its x29 frame chain,
+        #             distinguishing a console NULL call from a 0242-tolerance
+        #             leftover page. Prints raw state words + exception BT.
+        #             Revert by removing 0243 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -771,7 +777,8 @@ jobs:
             0239-16t-restore-pmap-phystokv-ptrs \
             0240-16t-pvh-desync-probe \
             0241-16t-pmap-remove-pv-real-args \
-            0242-16t-tolerate-empty-pvh
+            0242-16t-tolerate-empty-pvh \
+            0243-16t-exception-args-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
