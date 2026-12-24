@@ -638,6 +638,13 @@ jobs:
         #             entry to -16384 -> ledger_entry_check_new_balance panic.
         #             Return instead of panicking on negative balance at both
         #             small/big entry checks. Revert by removing 0245 alone.
+        # 0246   16T: tolerate uninitialized gc_ops during early boot in video_console.c.
+        #             0245 photo: CEPHEUS EARLY PANIC video_console.c:1224
+        #             Assertion failed: gc_ops.update_color. gc_ops.update_color
+        #             = vc_update_color only assigned in vc_setup_display();
+        #             early boot console output reached gc_update_color() first.
+        #             NULL-check assert + gate vcputc_options draw path on
+        #             gc_ops.update_color. Revert by removing 0246 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -796,7 +803,8 @@ jobs:
             0242-16t-tolerate-empty-pvh \
             0243-16t-exception-args-probe \
             0244-16t-tolerate-uninit-drbg \
-            0245-16t-tolerate-negative-ledger
+            0245-16t-tolerate-negative-ledger \
+            0246-16t-tolerate-uninit-gcops
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

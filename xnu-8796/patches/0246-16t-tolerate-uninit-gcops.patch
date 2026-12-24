@@ -1,0 +1,28 @@
+diff --git a/osfmk/console/video_console.c b/osfmk/console/video_console.c
+--- a/osfmk/console/video_console.c
++++ b/osfmk/console/video_console.c
+@@ -1221,7 +1221,12 @@
+ static void
+ gc_update_color(int color, boolean_t fore)
+ {
+-	assert(gc_ops.update_color);
++	/* 0246: early boot -- gc_ops is populated only in vc_setup_display();
++	 * tolerate a NULL update_color instead of panicking (same style as
++	 * 0242/0244/0245). */
++	if (!gc_ops.update_color) {
++		return;
++	}
+ 
+ 	gc_color_code = COLOR_CODE_SET(gc_color_code, color, fore);
+ 	gc_ops.update_color(color, fore);
+@@ -1230,7 +1235,9 @@
+ void
+ vcputc_options(char c, __unused bool poll)
+ {
+-	if (gc_initialized && gc_enabled) {
++	/* 0246: skip the entire gc_ops draw path until vc_setup_display()
++	 * has initialized gc_ops (otherwise gc_ops.paint_char etc. are NULL). */
++	if (gc_initialized && gc_enabled && gc_ops.update_color) {
+ 		VCPUTC_LOCK_LOCK();
+ 		if (gc_enabled) {
+ 			gc_hide_cursor(gc_x, gc_y);
