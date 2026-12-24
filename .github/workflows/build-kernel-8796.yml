@@ -735,7 +735,8 @@ jobs:
             0233-16t-kva-page-level-map \
             0234-16t-kva-inherit-l1 \
             0235-16t-panic-bt-probe \
-            0236-16t-revert-lowva-batch1
+            0236-16t-revert-lowva-batch1 \
+            0237-16t-lock-pte-walk-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

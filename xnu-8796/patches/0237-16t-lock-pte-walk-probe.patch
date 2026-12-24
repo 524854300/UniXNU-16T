@@ -1,0 +1,52 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -612,6 +612,48 @@
+ 		}
+ 		cepheus_early_putc('\n');
+ 	}
++	/* 0237: walk the PA spinlock's KVA page tables from TTBR1_EL1.
++	 * lock PA 0xc6117264 <-> 0233-window KVA 0xfffffe0008917264.
++	 * 16K indices: L1[2016] (0234 inherited), L2[4], L3[0x245].
++	 * phystokv(pa) = pa - gPhysBase + gVirtBase (arm_vm_init.c).
++	 * Compares KVA-side and PA-side lock words to tell uninitialized
++	 * shared RAM from a PA handed where a KVA was required. */
++	{
++		extern unsigned long gVirtBase;
++		extern unsigned long gPhysBase;
++		uint64_t _ttbr1, _ttbr0;
++		__asm__ volatile("mrs %0, ttbr1_el1" : "=r"(_ttbr1));
++		__asm__ volatile("mrs %0, ttbr0_el1" : "=r"(_ttbr0));
++		const uint64_t _lkpa = 0xc6117264ULL;
++		const uint64_t _lkva = 0xfffffe0008917264ULL;
++		const uint64_t _am = 0x0000ffffffffc000ULL;
++		const uint64_t _vb = (uint64_t)gVirtBase, _pb = (uint64_t)gPhysBase;
++		cepheus_early_string("\n0237 T1="); cepheus_early_hex(_ttbr1);
++		cepheus_early_string(" T0="); cepheus_early_hex(_ttbr0);
++		cepheus_early_string("\nVB="); cepheus_early_hex(_vb);
++		cepheus_early_string(" PB="); cepheus_early_hex(_pb);
++		cepheus_early_string("\nSK="); cepheus_early_hex(_lkpa - _pb + _vb);
++		uint64_t _l1va = (_ttbr1 & _am) - _pb + _vb;
++		uint64_t _l1e = ((const uint64_t *)_l1va)[(0xfffffe0008917264ULL >> 36) & 0x7ffULL];
++		cepheus_early_string("\nL1="); cepheus_early_hex(_l1e);
++		if (_l1e & 1ULL) {
++			uint64_t _l2va = (_l1e & _am) - _pb + _vb;
++			uint64_t _l2e = ((const uint64_t *)_l2va)[(0xfffffe0008917264ULL >> 25) & 0x7ffULL];
++			cepheus_early_string(" L2="); cepheus_early_hex(_l2e);
++			if (_l2e & 1ULL) {
++				uint64_t _l3va = (_l2e & _am) - _pb + _vb;
++				uint64_t _l3e = ((const uint64_t *)_l3va)[(0xfffffe0008917264ULL >> 14) & 0x7ffULL];
++				cepheus_early_string("\nL3="); cepheus_early_hex(_l3e);
++				cepheus_early_string(" PA=");
++				cepheus_early_hex((_l3e & 0x0000ffffffffc000ULL) | (0xfffffe0008917264ULL & 0x3fffULL));
++			}
++		}
++		cepheus_early_string("\nK32=");
++		cepheus_early_hex_digits(*(const volatile uint32_t *)_lkva, 8);
++		cepheus_early_string(" P32=");
++		cepheus_early_hex_digits(*(const volatile uint32_t *)_lkpa, 8);
++		cepheus_early_putc('\n');
++	}
+ 	__asm__ volatile("dsb sy" ::: "memory");
+ }
+ 
