@@ -594,6 +594,12 @@ jobs:
         #             single-page PAGE_SIZE memsets, leaving lock page 0xc6114000
         #             / Spinlock[0xc6117264] never cleared). Uses LOWVA=PA to
         #             avoid unmapped high physmap VA; revert by removing 0238.
+        # 0239   16T: restore Apple native phystokv() KVA for the 5 pmap table
+        #             pointers (pp_attr/io_attr/io_filter/pv_head/ptd_root) that
+        #             0113 downgraded to LOWVA=PA. With 0233/0234b KVA window up,
+        #             0237 proved phystokv() maps into it, so pv_head_table[140]
+        #             no longer yields an illegal 0x2000000000000000 PVH head.
+        #             Revert by removing 0239 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -745,7 +751,8 @@ jobs:
             0235-16t-panic-bt-probe \
             0236-16t-revert-lowva-batch1 \
             0237-16t-lock-pte-walk-probe \
-            0238-16t-restore-pmap-struct-full-clear
+            0238-16t-restore-pmap-struct-full-clear \
+            0239-16t-restore-pmap-phystokv-ptrs
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

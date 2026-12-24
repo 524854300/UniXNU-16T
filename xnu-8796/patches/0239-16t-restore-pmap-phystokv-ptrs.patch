@@ -1,0 +1,52 @@
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -745,11 +745,11 @@
+ 	const pmap_paddr_t pmap_struct_start = avail_start;
+ 
+ 	cepheus_early_mark(8, "pdb 0118: pp_attr -> LOW VA");
+-	pp_attr_table = (pp_attr_t *)(uintptr_t)avail_start;
++	pp_attr_table = (pp_attr_t *)phystokv(avail_start);
+ 	avail_start = PMAP_ALIGN(avail_start + pp_attr_table_size, __alignof(pmap_io_range_t));
+ 
+ 	cepheus_early_mark(8, "pdb 0118: io_attr -> LOW VA");
+-	io_attr_table = (pmap_io_range_t *)(uintptr_t)avail_start;
++	io_attr_table = (pmap_io_range_t *)phystokv(avail_start);
+ 	cepheus_early_mark(0, "0141 io_attr assigned");
+ 
+  #if HAS_GUARDED_IO_FILTER
+@@ -762,7 +762,7 @@
+ 
+ 	/* Allocate memory for io_filter_table. */
+ 	if (num_io_filter_entries != 0) {
+-		io_filter_table = (pmap_io_filter_entry_t *)(uintptr_t)avail_start;
++		io_filter_table = (pmap_io_filter_entry_t *)phystokv(avail_start);
+ 	}
+ 	cepheus_early_mark(0, "0141 post filter alloc");
+ 
+@@ -775,7 +775,7 @@
+ #endif /* HAS_GUARDED_IO_FILTER */
+ 
+ 	cepheus_early_mark(8, "pdb 0118: pv_head -> LOW VA");
+-	pv_head_table = (pv_entry_t **)(uintptr_t)avail_start;
++	pv_head_table = (pv_entry_t **)phystokv(avail_start);
+ 	cepheus_early_mark(0, "0142 pv_head assigned");
+ 
+ 	/**
+@@ -797,7 +797,7 @@
+ 	cepheus_early_mark(9, "0140 cursor parked row0");
+ 	cepheus_early_status_dump();
+ 	cepheus_early_mark(8, "pdb 0118: ptd_root -> LOW VA");
+-	pt_desc_t *ptd_root_table = (pt_desc_t *)(uintptr_t)avail_start;
++	pt_desc_t *ptd_root_table = (pt_desc_t *)phystokv(avail_start);
+ 	avail_start = round_page(avail_start + ptd_root_table_size);
+ 
+ 	cepheus_early_mark(0, "pdb 0128: pre ppattr hex");
+@@ -834,6 +834,7 @@
+ 
+ 
+ 	/* This function assumes that ptd_root_table has been zeroed out already. */
++	cepheus_early_mark(8, "pdb 0239: phystokv ptrs restored");
+ 	cepheus_early_mark(8, "pdb 0118: pre ptd_bootstrap");
+ 	ptd_bootstrap(ptd_root_table, num_ptd_pages);
+ 	cepheus_early_mark(8, "pdb 0118: post ptd_bootstrap");
