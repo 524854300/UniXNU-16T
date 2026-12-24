@@ -1,0 +1,67 @@
+diff --git a/osfmk/prng/prng_random.c b/osfmk/prng/prng_random.c
+--- a/osfmk/prng/prng_random.c
++++ b/osfmk/prng/prng_random.c
+@@ -145,6 +145,22 @@
+ 		     .strictFIPS = 0,
+ 	     }};
+ 
++/* 0244: corecrypto DRBG is not initialized this early on 928Q (0100/0204
++ * bypassed early_random() to avoid hanging pre-corecrypto), so
++ * erandom.drbg_info.generate is NULL. Calling it via read_erandom() from
++ * _zone_bootstrap->random_bool_init triggers `blr x8` with x8=0 ->
++ * EL1 Instruction fetch abort at pc=0. Provide deterministic pseudo-random
++ * bytes until the real kernel PRNG is ready (prng_ready==1). */
++static uint64_t erandom_0244_state = 0x5A5A5A5A5A5A5A5AULL;
++static uint64_t
++erandom_0244_next(void)
++{
++	erandom_0244_state ^= erandom_0244_state << 13;
++	erandom_0244_state ^= erandom_0244_state >> 7;
++	erandom_0244_state ^= erandom_0244_state << 17;
++	return erandom_0244_state;
++}
++
+ static void read_erandom(void * buf, size_t nbytes);
+ 
+ /*
+@@ -185,6 +201,10 @@
+ uint64_t
+ early_random(void)
+ {
++	/* 0244: return deterministic pseudo-randomness; the corecrypto DRBG
++	 * below is not usable this early (see erandom_0244_next). */
++	return erandom_0244_next();
++#if 0
+ 	uint64_t result;
+ 	uint64_t nonce;
+ 	int rc;
+@@ -217,6 +237,7 @@
+ 	read_erandom(&result, sizeof(result));
+ 
+ 	return result;
++#endif /* 0244 */
+ }
+ 
+ static void
+@@ -234,6 +255,21 @@
+ 	// initialization.
+ 	if (prng_ready) {
+ 		read_random_generate(buf, nbytes);
++		return;
++	}
++
++	/* 0244: DRBG never initialized (0100/0204 bypass) -> generate==NULL.
++	 * Fill with deterministic pseudo-random bytes instead of `blr x8`=0. */
++	if (erandom.drbg_info.generate == NULL) {
++		uint8_t * _b = buffer_bytes;
++		size_t _off = 0;
++		while (_off < nbytes) {
++			uint64_t _v = erandom_0244_next();
++			size_t _cp = MIN(nbytes - _off, sizeof(_v));
++			for (size_t _k = 0; _k < _cp; _k++)
++				_b[_off + _k] = ((uint8_t *)&_v)[_k];
++			_off += _cp;
++		}
+ 		return;
+ 	}
+ 

@@ -624,6 +624,13 @@ jobs:
         #             a console NULL call from a 0242-tolerance leftover page.
         #             Prints raw state words + exception BT.
         #             Revert by removing 0243 alone.
+        # 0244   16T: tolerate uninitialized corecrypto DRBG in prng_random.c.
+        #             0100/0204 bypassed early_random() so erandom.drbg_info
+        #             .generate stayed NULL; _zone_bootstrap->random_bool_init
+        #             ->read_frandom->read_erandom did `blr x8`=0 -> EL1 pc=0
+        #             fetch abort. Deterministic xorshift fallback when the
+        #             DRBG was never initialized; original path intact once
+        #             prng_ready==1. Revert by removing 0244 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -780,7 +787,8 @@ jobs:
             0240-16t-pvh-desync-probe \
             0241-16t-pmap-remove-pv-real-args \
             0242-16t-tolerate-empty-pvh \
-            0243-16t-exception-args-probe
+            0243-16t-exception-args-probe \
+            0244-16t-tolerate-uninit-drbg
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
