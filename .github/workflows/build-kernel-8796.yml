@@ -605,6 +605,11 @@ jobs:
         #             and TTBR1 walk of pvh to pin down the PTE/PVH desync
         #             behind 'pmap_remove_pv: unexpected PV head'.
         #             Revert by removing 0240 alone.
+        # 0241   16T: real-args probe inserted at the pmap_remove_pv panic
+        #             branch itself, printing true pmap/ptep/pai/pvh/*pvh/
+        #             flags/PTE + caller LR (replaces 0240's hard-coded args).
+        #             Also exports cepheus_early_string/hex/hex_digits helpers.
+        #             Revert by removing 0241 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -758,7 +763,8 @@ jobs:
             0237-16t-lock-pte-walk-probe \
             0238-16t-restore-pmap-struct-full-clear \
             0239-16t-restore-pmap-phystokv-ptrs \
-            0240-16t-pvh-desync-probe
+            0240-16t-pvh-desync-probe \
+            0241-16t-pmap-remove-pv-real-args
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

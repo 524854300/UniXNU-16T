@@ -1,0 +1,60 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -158,7 +158,7 @@
+ 	early_col++;
+ }
+ 
+-static void
++void
+ cepheus_early_string(const char *s)
+ {
+ 	while (*s) {
+@@ -428,7 +428,7 @@
+ 	cepheus_early_putc('\n');
+ }
+ 
+-static void
++void
+ cepheus_early_hex_digits(uintptr_t v, unsigned int digits)
+ {
+ 	static const char chars[] = "0123456789abcdef";
+@@ -438,7 +438,7 @@
+ 	}
+ }
+ 
+-static void
++void
+ cepheus_early_hex(uintptr_t v)
+ {
+ 	cepheus_early_hex_digits(v, 16);
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -2749,6 +2749,26 @@
+ 			pvh_set_flags(pvh, pvh_flags);
+ 		}
+ 	} else {
++		/* 0241: catch the REAL pmap_remove_pv args at the panic site.
++		 * 0240 hard-coded pai=0x8c/ptep; its PH did not match the panic
++		 * pvh index (0xe4c). Print true runtime args + caller LR here. */
++		{
++			extern void cepheus_early_string(const char *);
++			extern void cepheus_early_hex(uintptr_t);
++			extern void cepheus_early_hex_digits(uintptr_t, unsigned int);
++			extern void cepheus_early_putc(char);
++			uintptr_t _pte = *(const volatile uintptr_t *)ptep;
++			uintptr_t _lr = (uintptr_t)__builtin_return_address(0);
++			cepheus_early_string("\n0241 PMAP="); cepheus_early_hex((uintptr_t)pmap);
++			cepheus_early_string(" PTEP="); cepheus_early_hex((uintptr_t)ptep);
++			cepheus_early_string(" PAI="); cepheus_early_hex_digits((uintptr_t)pai, 8);
++			cepheus_early_string("\n0241 PVH="); cepheus_early_hex((uintptr_t)pvh);
++			cepheus_early_string(" *PVH="); cepheus_early_hex((uintptr_t)*pvh);
++			cepheus_early_string(" FLG="); cepheus_early_hex((uintptr_t)pvh_flags);
++			cepheus_early_string("\n0241 PTE="); cepheus_early_hex(_pte);
++			cepheus_early_string(" LR="); cepheus_early_hex(_lr);
++			cepheus_early_putc('\n');
++		}
+ 		panic("%s: unexpected PV head %p, ptep=%p pmap=%p pvh=%p pai=0x%x",
+ 		    __func__, *pvh, ptep, pmap, pvh, pai);
+ 	}
