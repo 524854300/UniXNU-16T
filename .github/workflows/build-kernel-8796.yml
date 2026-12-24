@@ -617,10 +617,12 @@ jobs:
         #             so return cleanly with false out-params instead of panic.
         #             Revert by removing 0242 alone.
         # 0243   16T: diagnostic probe on the EL1 pc=0 Instruction fetch abort.
-        #             Reads _original_faulting_state (exception-time
-        #             arm_thread_state64_t) and walks its x29 frame chain,
-        #             distinguishing a console NULL call from a 0242-tolerance
-        #             leftover page. Prints raw state words + exception BT.
+        #             Pulls the exception-time saved-state pointer from *args
+        #             (4th vararg of the "%s at pc ... (saved state: %p%s)"
+        #             panic fmt) via va_copy/va_arg -- no local-symbol link
+        #             dependency -- and walks its x29 frame chain, distinguishing
+        #             a console NULL call from a 0242-tolerance leftover page.
+        #             Prints raw state words + exception BT.
         #             Revert by removing 0243 alone.
         if: always()
         run: |
