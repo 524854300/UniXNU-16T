@@ -1,0 +1,33 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -589,6 +589,29 @@
+ 	_doprnt(fmt, &copy, cepheus_early_putc, 16);
+ 	va_end(copy);
+ 	cepheus_early_putc('\n');
++	/* 0235: walk the AArch64 x29 frame chain and print return addresses
++	 * (KVAs) so the panic call path resolves against the kernel symtab.
++	 * Used to pinpoint which code path handed a PA to hw_lock_bit_lock. */
++	{
++		uintptr_t _fp;
++		__asm__ volatile("mov %0, x29" : "=r"(_fp));
++		cepheus_early_string("0235 STACK:");
++		for (unsigned _bi = 0; _bi < 10; _bi++) {
++			if (_fp < 0xfffffe0000000000ULL || _fp > 0xfffffe0010000000ULL ||
++			    (_fp & 7u)) {
++				break;
++			}
++			uintptr_t _lr = *(uintptr_t *)(_fp + 8);
++			uintptr_t _nf = *(uintptr_t *)(_fp);
++			cepheus_early_string("\nBT"); cepheus_early_dec(_bi);
++			cepheus_early_string("="); cepheus_early_hex(_lr);
++			if (_nf <= _fp) {
++				break;
++			}
++			_fp = _nf;
++		}
++		cepheus_early_putc('\n');
++	}
+ 	__asm__ volatile("dsb sy" ::: "memory");
+ }
+ 

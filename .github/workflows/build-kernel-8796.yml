@@ -724,7 +724,8 @@ jobs:
             0231-16t-kva-arrival-probe \
             0232-16t-kva-pa-cursor-align \
             0233-16t-kva-page-level-map \
-            0234-16t-kva-inherit-l1
+            0234-16t-kva-inherit-l1 \
+            0235-16t-panic-bt-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
