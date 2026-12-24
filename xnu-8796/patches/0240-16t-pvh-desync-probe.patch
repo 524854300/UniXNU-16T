@@ -1,0 +1,56 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -654,6 +654,52 @@
+ 		cepheus_early_hex_digits(*(const volatile uint32_t *)_lkpa, 8);
+ 		cepheus_early_putc('\n');
+ 	}
++	/* 0240: diagnose pmap_remove_pv "unexpected PV head 0x2000000000000000".
++	 * panic: pmap=0xfffffe0007bed730 ptep=0xfffffe000719d268 pai=0x8c.
++	 * *pvh=0x2000000000000000 is bit61(valid)+type0(NULL): a valid *empty*
++	 * PVH, so pmap_trim->pmap_remove_pv found a PTE mapping for pai=0x8c
++	 * with no PV head registered. Dump the PVH table base, slots around
++	 * [0x8c], the PTE word and its target PA, and the TTBR1 walk of pvh. */
++	{
++		extern uint64_t pv_head_table;
++		extern unsigned long gVirtBase;
++		extern unsigned long gPhysBase;
++		const uint64_t _ptep = 0xfffffe000719d268ULL;
++		const uint64_t _pai = 0x8cULL;
++		const uint64_t _am = 0x0000ffffffffc000ULL;
++		const uint64_t pvht = (uint64_t)pv_head_table;
++		const uint64_t _pvh = pvht + _pai * 8;
++		const uint64_t _vb = (uint64_t)gVirtBase, _pb = (uint64_t)gPhysBase;
++		uint64_t _ttbr1;
++		__asm__ volatile("mrs %0, ttbr1_el1" : "=r"(_ttbr1));
++		const uint64_t _pte = *(const volatile uint64_t *)_ptep;
++
++		cepheus_early_string("\n0240 PVHT="); cepheus_early_hex(pvht);
++		cepheus_early_string(" PAI="); cepheus_early_hex_digits(_pai, 4);
++		cepheus_early_string(" PH="); cepheus_early_hex(_pvh);
++		cepheus_early_string("\nPTE="); cepheus_early_hex(_pte);
++		cepheus_early_string(" PTEPA="); cepheus_early_hex(_pte & _am);
++		cepheus_early_string("\nH0="); cepheus_early_hex(*(const volatile uint64_t *)(pvht + 0));
++		cepheus_early_string(" H8b="); cepheus_early_hex(*(const volatile uint64_t *)(pvht + 0x8b * 8));
++		cepheus_early_string("\nH8c="); cepheus_early_hex(*(const volatile uint64_t *)(pvht + 0x8c * 8));
++		cepheus_early_string(" H8d="); cepheus_early_hex(*(const volatile uint64_t *)(pvht + 0x8d * 8));
++		uint64_t _l1va = (_ttbr1 & _am) - _pb + _vb;
++		uint64_t _l1e = ((const uint64_t *)_l1va)[(_pvh >> 36) & 0x7ffULL];
++		cepheus_early_string("\nV1="); cepheus_early_hex(_l1e);
++		if (_l1e & 1ULL) {
++			uint64_t _l2va = (_l1e & _am) - _pb + _vb;
++			uint64_t _l2e = ((const uint64_t *)_l2va)[(_pvh >> 25) & 0x7ffULL];
++			cepheus_early_string(" V2="); cepheus_early_hex(_l2e);
++			if (_l2e & 1ULL) {
++				uint64_t _l3va = (_l2e & _am) - _pb + _vb;
++				uint64_t _l3e = ((const uint64_t *)_l3va)[(_pvh >> 14) & 0x7ffULL];
++				cepheus_early_string("\nV3="); cepheus_early_hex(_l3e);
++				cepheus_early_string(" VPA=");
++				cepheus_early_hex((_l3e & _am) | (_pvh & 0x3fffULL));
++			}
++		}
++		cepheus_early_putc('\n');
++	}
+ 	__asm__ volatile("dsb sy" ::: "memory");
+ }
+ 

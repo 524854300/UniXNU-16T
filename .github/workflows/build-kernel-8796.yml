@@ -600,6 +600,11 @@ jobs:
         #             0237 proved phystokv() maps into it, so pv_head_table[140]
         #             no longer yields an illegal 0x2000000000000000 PVH head.
         #             Revert by removing 0239 alone.
+        # 0240   16T: diagnostic probe on panic path dumping pv_head_table
+        #             base, slots [0x8c] and neighbors, PTE word/target PA
+        #             and TTBR1 walk of pvh to pin down the PTE/PVH desync
+        #             behind 'pmap_remove_pv: unexpected PV head'.
+        #             Revert by removing 0240 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -752,7 +757,8 @@ jobs:
             0236-16t-revert-lowva-batch1 \
             0237-16t-lock-pte-walk-probe \
             0238-16t-restore-pmap-struct-full-clear \
-            0239-16t-restore-pmap-phystokv-ptrs
+            0239-16t-restore-pmap-phystokv-ptrs \
+            0240-16t-pvh-desync-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
