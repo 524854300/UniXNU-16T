@@ -1,0 +1,73 @@
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -490,20 +490,6 @@
+ 			return va - ptov_table[i].va + ptov_table[i].pa;
+ 		}
+ 	}
+-	/* 0216: 16T early boot runs at physical addresses before the kernel
+-	 * link VAs are mapped. `adrp` on a global (e.g. CpuDataEntries in
+-	 * cpu_machine_idle_init) therefore yields a PA (0xc53edbd8), not the
+-	 * link VA (0xfffffe0007bedbd8). Such a va hit the panic below -> HALT.
+-	 * It is already a physical address: return it as-is.
+-	 * 16T's gVirtBase (0xffffffed00704000) is HIGHER than the kernel link
+-	 * VAs (0xfffffe00...), so `va < gVirtBase` alone would wrongly catch
+-	 * every normal kernel VA. Require va to also be below 256TB (0x1_0000
+-	 * _0000_0000): real physical addresses (even 64GB) are far below,
+-	 * while every 0xffff.... kernel VA is far above. Normal VA->PA path
+-	 * (va >= gVirtBase) is unchanged. */
+-	if (__improbable(va < gVirtBase && va < (vm_offset_t)0x1000000000000ULL)) {
+-		return (vm_offset_t)va;
+-	}
+ 	if (__improbable((va < gVirtBase) || (((vm_address_t)(va) - gVirtBase) >= gPhysSize))) {
+ 		/* 0214: 0213's LR(0) only named ml_static_vtop.cold.1's `bl cold`
+ 		 * return site. Walk the x29 frame chain to reach the REAL caller:
+@@ -2432,7 +2418,7 @@
+ 	kva_active = TRUE;
+ 	cepheus_early_mark(8, "vm w4: post kva_active");
+ 	// global table pointers may need to be different due to physical aperture remapping
+-	cpu_tte = (tt_entry_t*)(cpu_ttep);	/* 0123: low VA = PA; 0187: keep for early boot, late calls use cpu_tte_late */
++	cpu_tte = (tt_entry_t*)(phystokv(cpu_ttep));	/* 0236: restore kernel VA (revert 0123/0187 lowVA=PA) */
+ 	invalid_tte = (tt_entry_t*)(phystokv(invalid_ttep));
+ 	cepheus_early_mark(10, "TTBR0 off; TLB flushed");
+ 	C166_BLK(540, 0xff2020ffu);   /* 0166-W: TTBR0 off (post switch) */
+@@ -2593,9 +2579,8 @@
+ 			/* Allocate a page and setup L3 Table TTE in L2 */
+ 			cepheus_early_mark(15, "io 0124: lowVA alloc active");
+ 	C167_BLK(440, 0xff20ffffu);   /* 0167-E: lowVA alloc / L2 loop */
+-			ptp = (pt_entry_t *) alloc_ptpage(FALSE);	/* 0124: keep avail_start bump */
+-			ptp_phys = avail_start - ARM_PGBYTES;	/* 0124: PA of this page */
+-			ptp = (pt_entry_t *) ptp_phys;	/* 0124: LOW VA = PA (no kvtophys) */
++			ptp = (pt_entry_t *) alloc_ptpage(FALSE);	/* 0236: revert 0124 lowVA */
++			ptp_phys = (pmap_paddr_t)kvtophys((vm_offset_t)ptp);	/* 0236: restore kvtophys */
+ 			cepheus_early_mark(15, "io 0124: post alloc lowVA");
+ 	C167_BLK(540, 0xff2020ffu);   /* 0167-F: post alloc lowVA */
+ 
+@@ -2603,7 +2588,7 @@
+ 			cepheus_early_mark(15, "io 0122: post bzero");
+ 	C167_BLK(640, 0xff8020ffu);   /* 0167-G: post bzero */
+ 			cepheus_early_mark(15, "io 0125: init_pte staticVA");
+-			pmap_init_pte_page(kernel_pmap, (pt_entry_t *)phystokv(ptp_phys), va_l2, 3, TRUE);
++			pmap_init_pte_page(kernel_pmap, ptp, va_l2, 3, TRUE);	/* 0236: revert 0125 */
+ 			cepheus_early_mark(15, "io 0122: post init_pte");
+ 	C167_BLK(740, 0xffff20ffu);   /* 0167-H: post init_pte */
+ 
+@@ -2688,15 +2673,14 @@
+ 			pmap_paddr_t    ptp_phys;
+ 
+ 			/* Allocate a page and setup L3 Table TTE in L2 */
+-			ptp = (pt_entry_t *) alloc_ptpage(FALSE);	/* 0124: keep avail_start bump */
+-			ptp_phys = avail_start - ARM_PGBYTES;	/* 0124: PA of this page */
+-			ptp = (pt_entry_t *) ptp_phys;	/* 0124: LOW VA = PA (no kvtophys) */
++			ptp = (pt_entry_t *) alloc_ptpage(FALSE);	/* 0236: revert 0124 lowVA */
++			ptp_phys = (pmap_paddr_t)kvtophys((vm_offset_t)ptp);	/* 0236: restore kvtophys */
+ 
+ 			bzero(ptp, ARM_PGBYTES);
+ 			cepheus_early_mark(15, "io 0124: loop2 post bzero lowVA");
+ 			C184_BLK(400, 0xff20ff20u);   /* 0184-BX: loop2 post bzero */
+ 			cepheus_early_mark(15, "io 0125: loop2 init_pte staticVA");
+-			pmap_init_pte_page(kernel_pmap, (pt_entry_t *)phystokv(ptp_phys), va_l2, 3, TRUE);
++			pmap_init_pte_page(kernel_pmap, ptp, va_l2, 3, TRUE);	/* 0236: revert 0125 */
+ 			C184_BLK(500, 0xff20ffffu);   /* 0184-BY: loop2 post init_pte */
+ 
+ #if 1  /* 0183: TEMP BYPASS loop2 *cpu_l2_tte store (loop1 already bypassed in 0182) */

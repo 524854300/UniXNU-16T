@@ -577,6 +577,15 @@ jobs:
         # NOTE: 0086/0087 (4K pages) were REMOVED after A/B test proved the 4K
         # config hangs in start.s before any early marker, while the default
         # 16K page kernel runs all the way into kernel_startup_bootstrap.
+        # 0236   16T: revert batch 1 of physical-hardening patches (0123/0124/
+        #             0125 + 0216) now that 0233/0234b established a real 16KB
+        #             page-level KVA window. Restores native phystokv/kvtophys
+        #             pointer semantics in arm_vm_init I/O page-table loops and
+        #             drops 0216's ml_static_vtop PA passthrough, so PA pointers
+        #             no longer leak into pmap_enter/hw_lock_bit (0235's PA
+        #             spinlock 0xc6117264 @locks.c:514). Applied last as a
+        #             semantic revert so all prior patches and their OLD contexts
+        #             stay intact; fully revertible by removing 0236 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -726,6 +735,7 @@ jobs:
             0233-16t-kva-page-level-map \
             0234-16t-kva-inherit-l1 \
             0235-16t-panic-bt-probe
+            0236-16t-revert-lowva-batch1
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
