@@ -21,29 +21,10 @@ diff --git a/osfmk/prng/prng_random.c b/osfmk/prng/prng_random.c
 +	return erandom_0244_state;
 +}
 +
- static void read_erandom(void * buf, size_t nbytes);
- 
+ #if defined(CEPHEUS)
  /*
-@@ -185,6 +201,10 @@
- uint64_t
- early_random(void)
- {
-+	/* 0244: return deterministic pseudo-randomness; the corecrypto DRBG
-+	 * below is not usable this early (see erandom_0244_next). */
-+	return erandom_0244_next();
-+#if 0
- 	uint64_t result;
- 	uint64_t nonce;
- 	int rc;
-@@ -217,6 +237,7 @@
- 	read_erandom(&result, sizeof(result));
- 
- 	return result;
-+#endif /* 0244 */
- }
- 
- static void
-@@ -234,6 +255,21 @@
+  * The corecrypto kext normally installs the kernel PRNG. CEPHEUS has no such
+@@ -368,6 +384,20 @@
  	// initialization.
  	if (prng_ready) {
  		read_random_generate(buf, nbytes);
@@ -53,13 +34,12 @@ diff --git a/osfmk/prng/prng_random.c b/osfmk/prng/prng_random.c
 +	/* 0244: DRBG never initialized (0100/0204 bypass) -> generate==NULL.
 +	 * Fill with deterministic pseudo-random bytes instead of `blr x8`=0. */
 +	if (erandom.drbg_info.generate == NULL) {
-+		uint8_t * _b = buffer_bytes;
 +		size_t _off = 0;
 +		while (_off < nbytes) {
 +			uint64_t _v = erandom_0244_next();
 +			size_t _cp = MIN(nbytes - _off, sizeof(_v));
 +			for (size_t _k = 0; _k < _cp; _k++)
-+				_b[_off + _k] = ((uint8_t *)&_v)[_k];
++				buffer_bytes[_off + _k] = ((uint8_t *)&_v)[_k];
 +			_off += _cp;
 +		}
  		return;
