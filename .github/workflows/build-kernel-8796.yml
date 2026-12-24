@@ -586,6 +586,14 @@ jobs:
         #             spinlock 0xc6117264 @locks.c:514). Applied last as a
         #             semantic revert so all prior patches and their OLD contexts
         #             stay intact; fully revertible by removing 0236 alone.
+        # 0237   16T: panic-time lock KVA page-table walk probe (T1/T0/VB/PB/
+        #             SK/L1/L2/L3/PA/K32/P32); proved lock KVA maps correctly
+        #             to physical page 0xc6114000 but is all 0xffffffff.
+        # 0238   16T: restore Apple native full-range pmap struct zeroing in
+        #             pmap_data_bootstrap (0113/0128 had downgraded it to 4
+        #             single-page PAGE_SIZE memsets, leaving lock page 0xc6114000
+        #             / Spinlock[0xc6117264] never cleared). Uses LOWVA=PA to
+        #             avoid unmapped high physmap VA; revert by removing 0238.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -736,7 +744,8 @@ jobs:
             0234-16t-kva-inherit-l1 \
             0235-16t-panic-bt-probe \
             0236-16t-revert-lowva-batch1 \
-            0237-16t-lock-pte-walk-probe
+            0237-16t-lock-pte-walk-probe \
+            0238-16t-restore-pmap-struct-full-clear
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

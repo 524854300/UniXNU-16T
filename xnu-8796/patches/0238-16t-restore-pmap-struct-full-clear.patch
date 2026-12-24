@@ -1,0 +1,16 @@
+diff --git a/osfmk/arm/pmap/pmap_data.c b/osfmk/arm/pmap/pmap_data.c
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -825,3 +825,12 @@ pmap_data_bootstrap(void)
+ 	cepheus_early_mark(8, "pdb 0118: post clear ptd_root");
++	/* 0238: restore Apple native full-range pmap struct zeroing.
++	 * 0113/0128 downgraded this to 4 single-page (PAGE_SIZE) memsets, leaving
++	 * lock page 0xc6114000 / Spinlock[0xc6117264] at 0xffffffff (0237 proved
++	 * correct mapping, never cleared). Use LOWVA=PA (boot V=P 1:1) instead of
++	 * phystokv() which yields an unmapped high physmap VA (0119 fault). */
++	cepheus_early_mark(8, "pdb 0238: pre full clear");
++	memset((char *)pmap_struct_start, 0, avail_start - pmap_struct_start);
++	cepheus_early_mark(8, "pdb 0238: post full clear");
++
+ 
+ 	/* This function assumes that ptd_root_table has been zeroed out already. */
