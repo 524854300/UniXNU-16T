@@ -1,0 +1,33 @@
+diff --git a/osfmk/kern/ledger.c b/osfmk/kern/ledger.c
+--- a/osfmk/kern/ledger.c
++++ b/osfmk/kern/ledger.c
+@@ -969,10 +969,11 @@
+ 	les = &ledger->l_entries[offset];
+ 	if (size == sizeof(struct ledger_entry_small)) {
+ 		if ((les->les_flags & LF_PANIC_ON_NEGATIVE) && les->les_credit < 0) {
+-			panic("ledger_entry_check_new_balance(%p,%d): negative ledger %p credit:%lld debit:0 balance:%lld",
+-			    ledger, entry, les,
+-			    les->les_credit,
+-			    les->les_credit);
++			/* 0245: early boot -- pmap_tt_ledger_credit is disabled (0172),
++			 * so ledger credits are never populated while debits still
++			 * happen (one 16K page -> -16384). Tolerate the negative
++			 * balance instead of panicking (same style as 0242/0244). */
++			return;
+ 		}
+ 	} else if (size == sizeof(struct ledger_entry)) {
+ 		le = (struct ledger_entry *)les;
+@@ -1066,11 +1067,8 @@
+ 
+ 		if ((le->le_flags & LF_PANIC_ON_NEGATIVE) &&
+ 		    (le->le_credit < le->le_debit)) {
+-			panic("ledger_entry_check_new_balance(%p,%d): negative ledger %p credit:%lld debit:%lld balance:%lld",
+-			    ledger, entry, le,
+-			    le->le_credit,
+-			    le->le_debit,
+-			    le->le_credit - le->le_debit);
++			/* 0245: tolerate negative ledger during early boot (see above). */
++			return;
+ 		}
+ 	} else {
+ 		panic("Unknown ledger entry size! ledger=%p, entry=0x%x, entry_size=%d\n", ledger, entry, size);

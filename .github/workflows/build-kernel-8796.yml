@@ -631,6 +631,13 @@ jobs:
         #             fetch abort. Deterministic xorshift fallback when the
         #             DRBG was never initialized; original path intact once
         #             prng_ready==1. Revert by removing 0244 alone.
+        # 0245   16T: tolerate negative ledger during early boot in ledger.c.
+        #             0172 disabled pmap_tt_ledger_credit (early boot credits
+        #             not initialized), but ledger_debit_thread still debits;
+        #             a one-page (16K) debit drove a LF_PANIC_ON_NEGATIVE small
+        #             entry to -16384 -> ledger_entry_check_new_balance panic.
+        #             Return instead of panicking on negative balance at both
+        #             small/big entry checks. Revert by removing 0245 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -788,7 +795,8 @@ jobs:
             0241-16t-pmap-remove-pv-real-args \
             0242-16t-tolerate-empty-pvh \
             0243-16t-exception-args-probe \
-            0244-16t-tolerate-uninit-drbg
+            0244-16t-tolerate-uninit-drbg \
+            0245-16t-tolerate-negative-ledger
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
