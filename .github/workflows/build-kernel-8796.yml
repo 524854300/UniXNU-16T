@@ -703,6 +703,13 @@ jobs:
         #             kperf is a pure perf-counter facility, not needed for
         #             boot, so skip kperf_init_early() in startup.c to test
         #             advancing into bsd_init/adb. Revert by removing 0254.
+        # 0255   16T: 0254 photo is a breakthrough — 0254 skip kperf_init_early
+        #             + 0253 before bsd_init (seq 0x49) reached, 0x4a after
+        #             bsd_init NOT reached => kernel now hangs INSIDE bsd_init().
+        #             0255 inserts kernel_debug_string_early("0255 <step>")
+        #             markers along bsd_init()'s key call chain (reusing 0252's
+        #             verified physical-direct-write channel) to pin down the
+        #             exact function. Pure diag; revert by removing 0255.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -870,7 +877,8 @@ jobs:
             0251-16t-upper-caller-probe \
             0252-16t-bootstrap-stage-locator \
             0253-16t-late-boot-stage-locator \
-            0254-16t-skip-kperf-init-early
+            0254-16t-skip-kperf-init-early \
+            0255-16t-bsd-init-stage-locator
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

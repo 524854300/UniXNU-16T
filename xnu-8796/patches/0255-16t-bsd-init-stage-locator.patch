@@ -1,0 +1,126 @@
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -121,6 +121,9 @@
+ #include <sys/reboot.h>
+ #include <dev/busvar.h>                 /* for pseudo_inits */
+ #include <sys/kdebug.h>
++
++/* 0255: reuse 0252 physical-direct-write stage channel */
++extern void kernel_debug_string_early(const char *message);
+ #include <sys/monotonic.h>
+ 
+ #include <mach/mach_types.h>
+@@ -498,6 +501,7 @@
+ #define bsd_init_kprintf(x, ...)
+ #endif
+ 
++	kernel_debug_string_early("0255 enter bsd_init");
+ 	throttle_init();
+ 
+ 	printf(copyright);
+@@ -510,6 +514,7 @@
+ 	/* Initialize kauth subsystem before instancing the first credential */
+ 	bsd_init_kprintf("calling kauth_init\n");
+ 	kauth_init();
++	kernel_debug_string_early("0255 kauth_init done");
+ 
+ 	/* kernel_task->proc = kernproc; */
+ 	set_bsdtask_info(kernel_task, (void *)kernproc);
+@@ -680,6 +685,7 @@
+ 	 */
+ 	bsd_init_kprintf("calling bsd_bufferinit\n");
+ 	bsd_bufferinit();
++	kernel_debug_string_early("0255 bsd_bufferinit done");
+ 
+ 	/*
+ 	 * Initialize the calendar.
+@@ -689,6 +695,7 @@
+ 
+ 	/* Initialize the file systems. */
+ 	bsd_init_kprintf("calling vfsinit\n");
++	kernel_debug_string_early("0255 before vfsinit");
+ 	vfsinit();
+ 
+ #if defined(ARM64_BOARD_CONFIG_CEPHEUS)
+@@ -716,6 +723,7 @@
+ 	/* Initialize mbuf's. */
+ 	bsd_init_kprintf("calling mbinit\n");
+ 	mbinit();
++	kernel_debug_string_early("0255 mbinit done");
+ 	restricted_in_port_init();
+ #endif /* SOCKETS */
+ 
+@@ -762,6 +770,7 @@
+ 	socketinit();
+ 	bsd_init_kprintf("calling domaininit\n");
+ 	domaininit();
++	kernel_debug_string_early("0255 domaininit done");
+ 	iptap_init();
+ #if FLOW_DIVERT
+ 	flow_divert_init();
+@@ -792,13 +801,16 @@
+ 	/* Initialize kernel memory status notifications */
+ 	bsd_init_kprintf("calling memorystatus_init\n");
+ 	memorystatus_init();
++	kernel_debug_string_early("0255 memorystatus_init done");
+ #endif /* CONFIG_MEMORYSTATUS */
+ 
+ 	bsd_init_kprintf("calling sysctl_mib_init\n");
+ 	sysctl_mib_init();
+ 
+ 	bsd_init_kprintf("calling bsd_autoconf\n");
++	kernel_debug_string_early("0255 before bsd_autoconf");
+ 	bsd_autoconf();
++	kernel_debug_string_early("0255 after bsd_autoconf");
+ 
+ #if CONFIG_DTRACE
+ 	dtrace_postinit();
+@@ -867,13 +879,16 @@
+ 
+ 	bsd_init_kprintf("calling inittodr\n");
+ 	inittodr(0);
++	kernel_debug_string_early("0255 inittodr done");
+ 
+ 	/* Mount the root file system. */
+ 	while (TRUE) {
+ 		int err;
+ 
+ 		bsd_init_kprintf("calling setconf\n");
++	kernel_debug_string_early("0255 before setconf");
+ 		setconf();
++	kernel_debug_string_early("0255 after setconf");
+ #if CONFIG_NETBOOT
+ 		netboot = (mountroot == netboot_mountroot);
+ #endif
+@@ -899,7 +914,9 @@
+ 		printf("cannot mount root, errno = %d\n", err);
+ 	}
+ 
++	kernel_debug_string_early("0255 after vfs_mountroot");
+ 	IOSecureBSDRoot(rootdevice);
++	kernel_debug_string_early("0255 IOSecureBSDRoot done");
+ 
+ 	mountlist.tqh_first->mnt_flag |= MNT_ROOTFS;
+ 
+@@ -998,7 +1015,9 @@
+ 		char mounthere[] = "/dev"; /* !const because of internal casting */
+ 
+ 		bsd_init_kprintf("calling devfs_kernel_mount\n");
++	kernel_debug_string_early("0255 before devfs_kernel_mount");
+ 		devfs_kernel_mount(mounthere);
++	kernel_debug_string_early("0255 devfs_kernel_mount done");
+ 	}
+ #endif /* DEVFS */
+ 
+@@ -1041,9 +1060,11 @@
+ 
+ 	/* Initialize signal state for process 0. */
+ 	bsd_init_kprintf("calling siginit\n");
++	kernel_debug_string_early("0255 before siginit");
+ 	siginit(kernproc);
+ 
+ 	bsd_init_kprintf("calling bsd_utaskbootstrap\n");
++	kernel_debug_string_early("0255 before bsd_utaskbootstrap");
+ 	bsd_utaskbootstrap();
+ 
+ 	pal_kernel_announce();
