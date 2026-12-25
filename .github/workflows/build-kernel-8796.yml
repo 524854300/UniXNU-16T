@@ -672,6 +672,13 @@ jobs:
         #             cepheus_early_* is polling UART (no IRQ) and can dominate
         #             boot time over a large scan. 0242 tolerance return intact.
         #             Revert by removing 0250 alone.
+        # 0251   16T: 0250 (near-zero UART) still not in adb after 1h14m =>
+        #             unbounded/very long walk, not UART slowness. Extend the
+        #             0242 empty-PVH tolerance backtrace by LR3..LR6 (caller of
+        #             pmap_enter_options_addr and above) at the same low
+        #             frequency (every 4096) to identify the upper loop driving
+        #             repeated pmap_enter/remove before touching page-table logic.
+        #             Revert by removing 0251 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -835,7 +842,8 @@ jobs:
             0247-16t-cid-progress-probe \
             0248-16t-pmap-remove-caller-probe \
             0249-16t-silence-0241-for-0248 \
-            0250-16t-quiet-diag-fullspeed
+            0250-16t-quiet-diag-fullspeed \
+            0251-16t-upper-caller-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

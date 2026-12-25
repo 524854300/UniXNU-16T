@@ -1,0 +1,28 @@
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -2792,9 +2792,24 @@
+ 			 * and can dominate boot time over a large scan. Collapse to a
+ 			 * single short marker every 4096 hits; keep 0242 tolerance
+ 			 * return unchanged so the kernel runs at native speed. */
++			/* 0251: 0250 (near-zero UART) still did not reach adb after 1h14m,
++			 * so the pmap_enter -> pmap_remove_range_options -> pmap_remove_pv
++			 * empty-PVH scan is an unbounded/very long walk, not UART slowness.
++			 * LR0/LR1/LR2 are known standard XNU; extend the stack backtrace
++			 * four frames (LR3..LR6) at the same low frequency (every 4096)
++			 * to identify the upper loop driving the repeated enter/remove
++			 * before touching any page-table logic. 0242 return unchanged. */
+ 			if (++c248_n <= 1 || (c248_n & 0xfff) == 0) {
+-				cepheus_early_string("\n0250 N=");
++				cepheus_early_string("\n0251 N=");
+ 				cepheus_early_hex_digits((uintptr_t)c248_n, 8);
++				cepheus_early_string(" LR3=");
++				cepheus_early_hex((uintptr_t)__builtin_return_address(3));
++				cepheus_early_string(" LR4=");
++				cepheus_early_hex((uintptr_t)__builtin_return_address(4));
++				cepheus_early_string(" LR5=");
++				cepheus_early_hex((uintptr_t)__builtin_return_address(5));
++				cepheus_early_string(" LR6=");
++				cepheus_early_hex((uintptr_t)__builtin_return_address(6));
+ 				cepheus_early_putc('\n');
+ 			}
+ 			*is_internal_p = false;
