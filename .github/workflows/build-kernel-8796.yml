@@ -679,6 +679,15 @@ jobs:
         #             frequency (every 4096) to identify the upper loop driving
         #             repeated pmap_enter/remove before touching page-table logic.
         #             Revert by removing 0251 alone.
+        # 0252   16T: 0251 photo confirmed N=1 (pmap_remove_pv empty-PVH hit
+        #             ~96 times, NOT a livelock) and 7-level chain is standard
+        #             _vm_map_steal_memory early-boot path => 0247..0251 probed
+        #             the wrong point. Kernel hangs silently after compact_id
+        #             ~320; 0150 whitelist hides all later stage names. 0252
+        #             hooks kernel_debug_string_early (every bootstrap stage)
+        #             to draw a physical-direct-write 3-digit stage counter +
+        #             fixed-row stage name, bypassing early_disabled/whitelist.
+        #             Pure diag, no boot logic changed; revert by removing 0252.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -843,7 +852,8 @@ jobs:
             0248-16t-pmap-remove-caller-probe \
             0249-16t-silence-0241-for-0248 \
             0250-16t-quiet-diag-fullspeed \
-            0251-16t-upper-caller-probe
+            0251-16t-upper-caller-probe \
+            0252-16t-bootstrap-stage-locator
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

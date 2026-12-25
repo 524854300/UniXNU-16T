@@ -1,0 +1,59 @@
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -830,6 +830,56 @@
+ 				}
+ 			}
+ 			__asm__ volatile("dsb sy" ::: "memory");
++		}
++		/* 0252: locate the silent-boot stop point. Every kernel_bootstrap() /
++		 * kernel_bootstrap_thread() stage passes through this hook. Draw the
++		 * current stage sequence number as a 3-digit physical-direct-write
++		 * bitmap (bypasses early_disabled and the 0150 text whitelist, so it
++		 * survives even if the early text channel is dead), and also mirror
++		 * the stage name to a fixed text row band. The surviving image gives
++		 * the deepest bootstrap stage reached before the hang. Pure diag:
++		 * no boot logic changed, revertible by removing 0252 alone. */
++		{
++			static const unsigned char d252[10][5] = {
++				{0x1f,0x11,0x11,0x11,0x1f}, {0x04,0x0c,0x04,0x04,0x0e},
++				{0x1f,0x01,0x1f,0x10,0x1f}, {0x1f,0x01,0x1f,0x01,0x1f},
++				{0x11,0x11,0x1f,0x01,0x01}, {0x1f,0x10,0x1f,0x01,0x1f},
++				{0x1f,0x10,0x1f,0x11,0x1f}, {0x1f,0x01,0x02,0x04,0x04},
++				{0x1f,0x11,0x1f,0x11,0x1f}, {0x1f,0x11,0x1f,0x01,0x1f}
++			};
++			extern volatile uintptr_t cepheus_marks_fbpa;
++			volatile uint32_t *fb252 = (volatile uint32_t *)(uintptr_t)cepheus_marks_fbpa;
++			if ((uintptr_t)fb252 >= 0x10000000ul) {
++				unsigned int ds[3] = { (seq / 100u) % 10u, (seq / 10u) % 10u, seq % 10u };
++				unsigned int k;
++				for (k = 0; k < 3u; k++) {
++					unsigned int px = 150u + k * 60u, py = 830u, r, c;
++					for (r = 0; r < 5u; r++) {
++						for (c = 0; c < 5u; c++) {
++							if (d252[ds[k]][r] & (1u << (4u - c))) {
++								unsigned int yy, xx;
++								for (yy = py + r * 8u; yy < py + r * 8u + 8u; yy++) {
++									volatile uint32_t *row = fb252 + yy * 1080u;
++									for (xx = px + c * 8u; xx < px + c * 8u + 8u; xx++) {
++										row[xx] = 0xff00ff00u;  /* bright green */
++									}
++								}
++							}
++						}
++					}
++				}
++				__asm__ volatile("dsb sy" ::: "memory");
++			}
++		}
++		{
++			extern void cepheus_early_reset_cursor_to(unsigned int row);
++			extern void cepheus_early_string(const char *s);
++			extern void cepheus_early_hex_digits(uintptr_t v, unsigned int digits);
++			cepheus_early_reset_cursor_to(40u + (seq % 20u));
++			cepheus_early_string("0252 KB#");
++			cepheus_early_hex_digits((uintptr_t)seq, 2);
++			cepheus_early_string(" ");
++			cepheus_early_string(message ? message : "(null)");
+ 		}
+ 	}
+ #endif
