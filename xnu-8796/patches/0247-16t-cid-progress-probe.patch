@@ -1,0 +1,35 @@
+--- a/osfmk/kern/compact_id.c
++++ b/osfmk/kern/compact_id.c
+@@ -147,6 +147,7 @@
+ 	uint32_t slab_size;
+ 	uint32_t idx = 0;
+ 	int bit_index;
++	static uint64_t c247_n = 0;
+ 
+ again:
+ 	idx = compact_id_slab_index(table->cidt_first_free);
+@@ -179,7 +180,23 @@
+ 				cepheus_early_mark(8, "cid 0111: dirty slot tolerated");
+ 				arr[cid] = NULL;
+ 			}
+-			cepheus_early_mark(8, "cid 0111: get_locked ok");
++			if (++c247_n <= 8 || (c247_n & 0x3f) == 0) {
++				extern void cepheus_early_string(const char *);
++				extern void cepheus_early_hex(uintptr_t);
++				extern void cepheus_early_hex_digits(uintptr_t, unsigned int);
++				extern void cepheus_early_putc(char);
++				uintptr_t _lr0 = (uintptr_t)__builtin_return_address(0);
++				uintptr_t _lr1 = (uintptr_t)__builtin_return_address(1);
++				cepheus_early_string("\n0247 N=");
++				cepheus_early_hex_digits((uintptr_t)c247_n, 8);
++				cepheus_early_string(" CNT=");
++				cepheus_early_hex_digits((uintptr_t)table->cidt_count, 8);
++				cepheus_early_string("\n0247 LR0=");
++				cepheus_early_hex(_lr0);
++				cepheus_early_string(" LR1=");
++				cepheus_early_hex(_lr1);
++				cepheus_early_putc('\n');
++			}
+ 			arr[cid] = value;
+ 			return cid;
+ 		}

@@ -645,6 +645,13 @@ jobs:
         #             early boot console output reached gc_update_color() first.
         #             NULL-check assert + gate vcputc_options draw path on
         #             gc_ops.update_color. Revert by removing 0246 alone.
+        # 0247   16T: compact_id progress probe (replaces 0111 every-call mark).
+        #             0246 photo: no panic, screen flooded with identical
+        #             "cid 0111: get_locked ok" for 6 min, adb never came up.
+        #             68-row ring buffer of identical lines cannot distinguish
+        #             slow progress from a hang. Print low-frequency N/CNT/LR0/LR1
+        #             to tell if compact_id_get is still advancing and who calls it.
+        #             Revert by removing 0247 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -804,7 +811,8 @@ jobs:
             0243-16t-exception-args-probe \
             0244-16t-tolerate-uninit-drbg \
             0245-16t-tolerate-negative-ledger \
-            0246-16t-tolerate-uninit-gcops
+            0246-16t-tolerate-uninit-gcops \
+            0247-16t-cid-progress-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
