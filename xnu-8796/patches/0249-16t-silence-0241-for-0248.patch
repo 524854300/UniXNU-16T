@@ -1,0 +1,30 @@
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -2749,6 +2749,10 @@
+ 			pvh_set_flags(pvh, pvh_flags);
+ 		}
+ 	} else {
++		/* 0249: 0241 per-call 3-line dump floods the 68-row ring buffer and
++		 * buries the low-frequency 0248 caller-chain lines. Silence it so
++		 * 0248 LR0/LR1/LR2 are readable. Re-enable by removing 0249 alone. */
++#if 0
+ 		/* 0241: catch the REAL pmap_remove_pv args at the panic site.
+ 		 * 0240 hard-coded pai=0x8c/ptep; its PH did not match the panic
+ 		 * pvh index (0xe4c). Print true runtime args + caller LR here. */
+@@ -2769,6 +2773,7 @@
+ 			cepheus_early_string(" LR="); cepheus_early_hex(_lr);
+ 			cepheus_early_putc('\n');
+ 		}
++#endif /* 0249 */
+ 		/* 0242: tolerate the known-good empty PVH sentinel
+ 		 * (0x2000000000000000 = bit61 valid + type NULL). 0241 proved the
+ 		 * caller already cleared *ptep to ARM_PTE_TYPE_FAULT and this page
+@@ -2780,7 +2785,7 @@
+ 			extern void cepheus_early_hex_digits(uintptr_t, unsigned int);
+ 			extern void cepheus_early_putc(char);
+ 			static uint64_t c248_n = 0;
+-			if (++c248_n <= 8 || (c248_n & 0x3f) == 0) {
++			if (++c248_n <= 8 || (c248_n & 0x0f) == 0) {
+ 				cepheus_early_string("\n0248 N=");
+ 				cepheus_early_hex_digits((uintptr_t)c248_n, 8);
+ 				cepheus_early_string(" PAI=");

@@ -659,6 +659,12 @@ jobs:
         #             low-frequency N/PAI/LR0/LR1/LR2 to identify who repeatedly
         #             calls pmap_remove_range_options (LR0=+0x35c known).
         #             Revert by removing 0248 alone.
+        # 0249   16T: silence 0241 per-call dump so 0248 lines survive.
+        #             0248 photo: still PAI eaa..eb3 livelock, but 0241's
+        #             3 lines/call flooded the 68-row ring buffer, burying
+        #             0248 LR0/LR1/LR2. Wrap 0241 dump in #if 0 and tighten
+        #             0248 throttle to every 16 so LR1/LR2 are readable.
+        #             Revert by removing 0249 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -820,7 +826,8 @@ jobs:
             0245-16t-tolerate-negative-ledger \
             0246-16t-tolerate-uninit-gcops \
             0247-16t-cid-progress-probe \
-            0248-16t-pmap-remove-caller-probe
+            0248-16t-pmap-remove-caller-probe \
+            0249-16t-silence-0241-for-0248
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
