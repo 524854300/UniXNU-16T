@@ -1,0 +1,16 @@
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -782,7 +782,12 @@
+ 
+ 
+ #if KPERF
+-	kperf_init_early();
++	/* 0254: _kperf_init_early() calls _ml_wait_max_cpus() which loops in
++	 * lck_mtx_sleep waiting for all max_cpus to come online; on this boot
++	 * that wait never completes (silent hang, no panic). kperf is a pure
++	 * performance-counter facility, not required for boot, so skip it.
++	 * Revert by removing 0254 alone. */
++	kernel_bootstrap_log("0254 skip kperf_init_early");
+ 	kernel_bootstrap_log("0253 kperf_init_early done");
+ #endif
+ 

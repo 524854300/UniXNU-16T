@@ -696,6 +696,13 @@ jobs:
         #             inserts kernel_bootstrap_log("0253 ...") markers at each
         #             step (reusing 0252's verified display channel) to pin down
         #             the exact function. Pure diag; revert by removing 0253.
+        # 0254   16T: 0253 photo pinned the stop to _kperf_init_early (0x46
+        #             vm_set_restrictions done reached, 0x47 not). It calls
+        #             _ml_wait_max_cpus -> lck_mtx_sleep loop waiting for all
+        #             max_cpus online; never completes here (silent hang).
+        #             kperf is a pure perf-counter facility, not needed for
+        #             boot, so skip kperf_init_early() in startup.c to test
+        #             advancing into bsd_init/adb. Revert by removing 0254.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -862,7 +869,8 @@ jobs:
             0250-16t-quiet-diag-fullspeed \
             0251-16t-upper-caller-probe \
             0252-16t-bootstrap-stage-locator \
-            0253-16t-late-boot-stage-locator
+            0253-16t-late-boot-stage-locator \
+            0254-16t-skip-kperf-init-early
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
