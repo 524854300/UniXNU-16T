@@ -710,6 +710,12 @@ jobs:
         #             markers along bsd_init()'s key call chain (reusing 0252's
         #             verified physical-direct-write channel) to pin down the
         #             exact function. Pure diag; revert by removing 0255.
+        # 0256   16T: 0255 photo pins last step to "0255 bsd_bufferinit done"
+        #             (seq 0x4c); "0255 before vfsinit" never reached => hang
+        #             in IOKitInitializeTime() -> IOService::waitForService
+        #             ("IORTC", 30s) which never gets a registered IORTC
+        #             service on this board. 0256 bypasses that wait and calls
+        #             clock_initialize_calendar() directly. Revert by removing 0256.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -878,7 +884,8 @@ jobs:
             0252-16t-bootstrap-stage-locator \
             0253-16t-late-boot-stage-locator \
             0254-16t-skip-kperf-init-early \
-            0255-16t-bsd-init-stage-locator
+            0255-16t-bsd-init-stage-locator \
+            0256-16t-skip-iokit-init-time
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
