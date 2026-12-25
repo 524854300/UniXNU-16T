@@ -1,0 +1,31 @@
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -2785,19 +2785,16 @@
+ 			extern void cepheus_early_hex_digits(uintptr_t, unsigned int);
+ 			extern void cepheus_early_putc(char);
+ 			static uint64_t c248_n = 0;
+-			if (++c248_n <= 8 || (c248_n & 0x0f) == 0) {
+-				cepheus_early_string("\n0248 N=");
++			/* 0250: 0249 proved the chain is standard XNU pmap_enter ->
++			 * pmap_remove_range_options -> pmap_remove_pv on linearly
++			 * increasing PAI (0xe4b+N), all empty PVH sentinels. The
++			 * cepheus_early_* prints are polling UART (byte-by-byte, no IRQ)
++			 * and can dominate boot time over a large scan. Collapse to a
++			 * single short marker every 4096 hits; keep 0242 tolerance
++			 * return unchanged so the kernel runs at native speed. */
++			if (++c248_n <= 1 || (c248_n & 0xfff) == 0) {
++				cepheus_early_string("\n0250 N=");
+ 				cepheus_early_hex_digits((uintptr_t)c248_n, 8);
+-				cepheus_early_string(" PAI=");
+-				cepheus_early_hex_digits((uintptr_t)pai, 8);
+-				cepheus_early_string("\n0248 LR0=");
+-				cepheus_early_hex((uintptr_t)__builtin_return_address(0));
+-				cepheus_early_string(" LR1=");
+-				cepheus_early_hex((uintptr_t)__builtin_return_address(1));
+-				cepheus_early_string(" LR2=");
+-				cepheus_early_hex((uintptr_t)__builtin_return_address(2));
+-				cepheus_early_string("\n0242 TOLERATE EMPTY PVH pai=");
+-				cepheus_early_hex_digits((uintptr_t)pai, 8);
+ 				cepheus_early_putc('\n');
+ 			}
+ 			*is_internal_p = false;

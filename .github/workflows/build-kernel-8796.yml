@@ -665,6 +665,13 @@ jobs:
         #             0248 LR0/LR1/LR2. Wrap 0241 dump in #if 0 and tighten
         #             0248 throttle to every 16 so LR1/LR2 are readable.
         #             Revert by removing 0249 alone.
+        # 0250   16T: collapse 0248/0242 UART diagnostics to a single marker
+        #             every 4096 hits so the kernel runs the confirmed-standard
+        #             (pmap_enter -> pmap_remove_range_options -> pmap_remove_pv,
+        #             PAI=0xe4b+N linear, empty PVH) scan at native speed.
+        #             cepheus_early_* is polling UART (no IRQ) and can dominate
+        #             boot time over a large scan. 0242 tolerance return intact.
+        #             Revert by removing 0250 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -827,7 +834,8 @@ jobs:
             0246-16t-tolerate-uninit-gcops \
             0247-16t-cid-progress-probe \
             0248-16t-pmap-remove-caller-probe \
-            0249-16t-silence-0241-for-0248
+            0249-16t-silence-0241-for-0248 \
+            0250-16t-quiet-diag-fullspeed
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
