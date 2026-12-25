@@ -1,0 +1,61 @@
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -771,36 +771,45 @@
+ #ifdef  IOKIT
+ 	kernel_bootstrap_log("PE_lockdown_iokit");
+ 	PE_lockdown_iokit();
++	kernel_bootstrap_log("0253 PE_lockdown_iokit done");
+ #endif
+ 	/*
+ 	 * max_cpus must be nailed down by the time PE_lockdown_iokit() finishes,
+ 	 * at the latest
+ 	 */
+ 	vm_set_restrictions(machine_info.max_cpus);
++	kernel_bootstrap_log("0253 vm_set_restrictions done");
+ 
+ 
+ #if KPERF
+ 	kperf_init_early();
++	kernel_bootstrap_log("0253 kperf_init_early done");
+ #endif
+ 
+ 	/*
+ 	 *	Start the user bootstrap.
+ 	 */
++	kernel_bootstrap_log("0253 before bsd_init");
+ #ifdef  MACH_BSD
+ 	bsd_init();
+ #endif
++	kernel_bootstrap_log("0253 after bsd_init");
+ 
+ 
+ 	/*
+ 	 * Get rid of pages used for early boot tracing.
+ 	 */
+ 	kdebug_free_early_buf();
++	kernel_bootstrap_log("0253 kdebug_free_early_buf done");
+ 
+ 	serial_keyboard_init();         /* Start serial keyboard if wanted */
++	kernel_bootstrap_log("0253 serial_keyboard_init done");
+ 
+ 	vm_page_init_local_q(machine_info.max_cpus);
++	kernel_bootstrap_log("0253 vm_page_init_local_q done");
+ 
+ 	thread_bind(PROCESSOR_NULL);
++	kernel_bootstrap_log("0253 thread_bind done");
+ 
+ 	/*
+ 	 * Now that all CPUs are available to run threads, this is essentially
+@@ -808,10 +817,12 @@
+ 	 * any remaining vm_pages that were delayed earlier by pmap_startup().
+ 	 */
+ 	vm_free_delayed_pages();
++	kernel_bootstrap_log("0253 vm_free_delayed_pages done");
+ 
+ 	/*
+ 	 *	Become the pageout daemon.
+ 	 */
++	kernel_bootstrap_log("0253 before vm_pageout");
+ 	vm_pageout();
+ 	/*NOTREACHED*/
+ }

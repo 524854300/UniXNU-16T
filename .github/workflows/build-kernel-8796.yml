@@ -688,6 +688,14 @@ jobs:
         #             to draw a physical-direct-write 3-digit stage counter +
         #             fixed-row stage name, bypassing early_disabled/whitelist.
         #             Pure diag, no boot logic changed; revert by removing 0252.
+        # 0253   16T: 0252 photo is a major breakthrough — kernel reached
+        #             PE_lockdown_iokit (seq 0x44) after completing the entire
+        #             Mach bootstrap (0150 whitelist had hidden all stages).
+        #             Real stop is after startup.c:772 in PE_lockdown_iokit() /
+        #             vm_set_restrictions / kperf_init_early / bsd_init(). 0253
+        #             inserts kernel_bootstrap_log("0253 ...") markers at each
+        #             step (reusing 0252's verified display channel) to pin down
+        #             the exact function. Pure diag; revert by removing 0253.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -853,7 +861,8 @@ jobs:
             0249-16t-silence-0241-for-0248 \
             0250-16t-quiet-diag-fullspeed \
             0251-16t-upper-caller-probe \
-            0252-16t-bootstrap-stage-locator
+            0252-16t-bootstrap-stage-locator \
+            0253-16t-late-boot-stage-locator
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
