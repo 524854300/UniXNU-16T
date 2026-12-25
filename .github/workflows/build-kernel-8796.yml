@@ -652,6 +652,13 @@ jobs:
         #             slow progress from a hang. Print low-frequency N/CNT/LR0/LR1
         #             to tell if compact_id_get is still advancing and who calls it.
         #             Revert by removing 0247 alone.
+        # 0248   16T: pmap_remove_pv caller-chain probe in 0242 empty-PVH branch.
+        #             0247 photo: kernel alive (N=0x140=320 cid allocations) but
+        #             PAI eab..eb3 wraps in ~10 pages for 18 min, never reaches
+        #             adb: pmap_remove_range_options empty-PVH livelock. Print
+        #             low-frequency N/PAI/LR0/LR1/LR2 to identify who repeatedly
+        #             calls pmap_remove_range_options (LR0=+0x35c known).
+        #             Revert by removing 0248 alone.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -812,7 +819,8 @@ jobs:
             0244-16t-tolerate-uninit-drbg \
             0245-16t-tolerate-negative-ledger \
             0246-16t-tolerate-uninit-gcops \
-            0247-16t-cid-progress-probe
+            0247-16t-cid-progress-probe \
+            0248-16t-pmap-remove-caller-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

@@ -1,0 +1,31 @@
+--- a/osfmk/arm/pmap/pmap_data.c
++++ b/osfmk/arm/pmap/pmap_data.c
+@@ -2776,11 +2776,25 @@
+ 		 * out-params instead of panicking. Any other PVH value still panics. */
+ 		if ((uintptr_t)*pvh == 0x2000000000000000ULL) {
+ 			extern void cepheus_early_string(const char *);
++			extern void cepheus_early_hex(uintptr_t);
+ 			extern void cepheus_early_hex_digits(uintptr_t, unsigned int);
+ 			extern void cepheus_early_putc(char);
+-			cepheus_early_string("\n0242 TOLERATE EMPTY PVH pai=");
+-			cepheus_early_hex_digits((uintptr_t)pai, 8);
+-			cepheus_early_putc('\n');
++			static uint64_t c248_n = 0;
++			if (++c248_n <= 8 || (c248_n & 0x3f) == 0) {
++				cepheus_early_string("\n0248 N=");
++				cepheus_early_hex_digits((uintptr_t)c248_n, 8);
++				cepheus_early_string(" PAI=");
++				cepheus_early_hex_digits((uintptr_t)pai, 8);
++				cepheus_early_string("\n0248 LR0=");
++				cepheus_early_hex((uintptr_t)__builtin_return_address(0));
++				cepheus_early_string(" LR1=");
++				cepheus_early_hex((uintptr_t)__builtin_return_address(1));
++				cepheus_early_string(" LR2=");
++				cepheus_early_hex((uintptr_t)__builtin_return_address(2));
++				cepheus_early_string("\n0242 TOLERATE EMPTY PVH pai=");
++				cepheus_early_hex_digits((uintptr_t)pai, 8);
++				cepheus_early_putc('\n');
++			}
+ 			*is_internal_p = false;
+ 			*is_altacct_p = false;
+ 			return;
