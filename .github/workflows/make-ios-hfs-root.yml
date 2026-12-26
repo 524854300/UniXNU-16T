@@ -1,0 +1,194 @@
+name: make-ios-hfs-root (Meizu 16T)
+# Low-cost probe (方案 C) for iOS 16 userland bring-up on our xnu-8796.141.3
+# kernel. Our kernel has built-in Apple OSS HFS (cepheus_hfs, hfs-627.100.6)
+# but NO APFS driver; iOS 16's OS/SystemOS/AppOS are APFS volumes. To probe how
+# far launchd gets WITHOUT touching the kernel, flatten the iOS 16.6.1 APFS file
+# trees onto a case-sensitive journaled HFS+ root via apfs-fuse (same proven
+# pipeline as UniXNU-cepheus, which reached the SpringBoard home screen).
+# Output is Android sparse + split release assets (GitHub caps one asset at 2 GiB).
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: "HFS+ volume size"
+        default: "16G"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - name: Install host tools
+        run: |
+          set -e
+          df -h /
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            hfsprogs rsync unzip curl python3 \
+            build-essential cmake pkg-config libfuse3-dev libbz2-dev zlib1g-dev \
+            libattr1-dev libicu-dev libssl-dev
+          sudo apt-get install -y --no-install-recommends apfs-fuse \
+            || echo "::warning::apfs-fuse not packaged; probe step will build upstream master"
+          which apfs-fuse && apfs-fuse --help 2>&1 | head -3 || true
+          mkfs.hfsplus -V 2>&1 | head -2 || true
+          sudo modprobe hfsplus || echo "hfsplus module missing"
+          sudo modprobe fuse || true
+          ls -l /dev/fuse || echo "no /dev/fuse"
+
+      - name: Download iOS 16.6.1 IPSW
+        run: |
+          set -e
+          URL="https://updates.cdn-apple.com/2023SummerFCS/fullrestores/042-44442/3E93EA1C-5D88-46EF-B954-E56AE59C86F6/iPhone10,3,iPhone10,6_16.6.1_20G81_Restore.ipsw"
+          curl -fL --retry 4 --retry-delay 10 --retry-all-errors -o ipsw.zip "$URL"
+          ls -lh ipsw.zip
+          df -h /
+
+      - name: Extract OS / SystemOS / AppOS components
+        run: |
+          set -e
+          mkdir -p dmg
+          unzip -j -o ipsw.zip "096-57693-083.dmg" "096-57293-083.dmg" "096-57613-084.dmg" -d dmg
+          rm -f ipsw.zip
+          ls -lh dmg
+          df -h /
+
+      # Fail early (2 min in) rather than after the hour-long copy when the
+      # packaged apfs-fuse cannot read Apple's newer LZBITMAP compression:
+      # rebuild upstream master, which tracks it.
+      - name: Probe APFS disk images with apfs-fuse
+        run: |
+          set -e
+          probe() {
+            local dmg=$1 mnt=$2 rc=0
+            sudo rm -rf "$mnt"; mkdir -p "$mnt"
+            sudo apfs-fuse "$dmg" "$mnt" || rc=$?
+            echo "apfs-fuse exit=$rc on $dmg"
+            if [ "$rc" -ne 0 ]; then return 1; fi
+            sudo ls "$mnt/root" | head -8 || { sudo umount "$mnt" || true; return 1; }
+            sudo umount "$mnt" 2>/dev/null || sudo fusermount -u "$mnt" || true
+            sudo rm -rf "$mnt"
+            return 0
+          }
+          ok=1
+          if command -v apfs-fuse >/dev/null 2>&1; then
+            probe dmg/096-57693-083.dmg /tmp/probe_os || ok=0
+            probe dmg/096-57293-083.dmg /tmp/probe_sys || ok=0
+            probe dmg/096-57613-084.dmg /tmp/probe_app || ok=0
+          else
+            ok=0
+          fi
+          if [ "$ok" = 1 ]; then
+            echo "packaged apfs-fuse reads all three images"
+            exit 0
+          fi
+          echo "::warning::packaged apfs-fuse failed; building upstream master"
+          git clone --depth 1 --recursive https://github.com/sgan81/apfs-fuse /tmp/apfs-src
+          cmake -S /tmp/apfs-src -B /tmp/apfs-src/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/apfs-src/build -j"$(nproc)"
+          sudo install -m 0755 /tmp/apfs-src/build/apfs-fuse /usr/local/bin/apfs-fuse
+          hash -r
+          probe dmg/096-57693-083.dmg /tmp/probe_os
+          probe dmg/096-57293-083.dmg /tmp/probe_sys
+          probe dmg/096-57613-084.dmg /tmp/probe_app
+          echo "upstream apfs-fuse works"
+
+      - name: Build HFS+ root from APFS components
+        run: |
+          set -e
+          sudo bash scripts/mkiosroot.sh \
+            dmg/096-57693-083.dmg dmg/096-57293-083.dmg dmg/096-57613-084.dmg \
+            ios16-root.img "${{ inputs.size || '16G' }}"
+          ls -lh ios16-root.img
+          df -h /
+
+      - name: Apply bring-up tweaks
+        run: |
+          set -e
+          sudo mkdir -p /mnt/iosroot
+          sudo modprobe hfsplus || true
+          sudo mount -t hfsplus -o loop,force ios16-root.img /mnt/iosroot
+          for d in private/var/mobile private/var/mobile/Library \
+                   private/var/mobile/Library/Preferences private/var/root; do
+            sudo mkdir -p "/mnt/iosroot/$d"
+            sudo chown 501:501 "/mnt/iosroot/$d"
+            sudo chmod 0755 "/mnt/iosroot/$d"
+          done
+          sudo python3 scripts/sweet-root-tweaks.py /mnt/iosroot
+          sudo umount /mnt/iosroot
+          fsck.hfsplus -f -y ios16-root.img || true
+          fsck.hfsplus -f -n ios16-root.img || true
+          rm -rf dmg
+          df -h /
+
+      - name: Sanity check the volume
+        run: |
+          set -e
+          mkdir -p /tmp/chk
+          sudo mount -t hfsplus -o loop,force,ro ios16-root.img /tmp/chk
+          ls /tmp/chk
+          for p in sbin/launchd usr/lib/dyld System/Library/CoreServices/SystemVersion.plist \
+                   System/Library/Caches/com.apple.dyld \
+                   private/preboot/Cryptexes/OS private/preboot/Cryptexes/App \
+                   private/var/keybags/systembag.kb; do
+            if sudo test -e "/tmp/chk/$p"; then echo "OK   $p"; else echo "MISS $p"; fi
+          done
+          sudo ls /tmp/chk/System/Library/Caches/com.apple.dyld | head -5
+          df -h /tmp/chk
+          sudo umount /tmp/chk
+
+      - name: Convert to Android sparse
+        run: |
+          set -e
+          python3 scripts/mksimg.py ios16-root.img -o ios16-root.simg
+          ls -lh ios16-root.simg
+          rm -f ios16-root.img
+          sha256sum ios16-root.simg | tee ios16-root.simg.sha256
+          df -h /
+
+      - name: Split and publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          split -b 1900M -d -a 2 ios16-root.simg root-part.
+          ls -lh root-part.*
+          sha256sum root-part.* > root-parts.sha256
+          cat root-parts.sha256
+          tag="ios16root-16.6.1-$(date +%Y%m%d-%H%M%S)"
+          {
+            echo "HFS+ iOS 16.6.1 (20G81) root for the Meizu 16T cepheus_hfs kernel, diagnostic probe (方案 C)."
+            echo ""
+            echo "Volume: ${{ inputs.size || '16G' }} case-sensitive journaled HFS+ (label iOSRoot)"
+            echo "Flash with:"
+            echo '```'
+            echo 'cat root-part.* > ios16-root.simg'
+            echo 'fastboot flash userdata ios16-root.simg'
+            echo '```'
+            echo ""
+            echo "Sparse image sha256: see ios16-root.simg.sha256"
+          } > notes.md
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          gh release create "$tag" --title "$tag" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+          for f in root-part.* ios16-root.simg.sha256 root-parts.sha256; do
+            echo "uploading $f"
+            gh release upload "$tag" "$f" --repo "$GITHUB_REPOSITORY"
+          done
+          echo "published $tag"
