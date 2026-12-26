@@ -1,0 +1,52 @@
+name: make-hfs-root (Meizu 16T)
+# Build a minimal bare HFS+ root-volume image for the ufsroot0 (userdata GPT
+# partition) bring-up. No partition table: offset 0 is block 0, and the HFS+
+# volume header ('H+' = 0x482B) sits at offset 1024, matching what
+# hfs_mountfs() reads via DKIOCGETBLOCKSIZE=512 / HFS_PRI_SECTOR.
+# Flashing this to the start of userdata lets the built-in cepheus_hfs
+# (0026-nabu-builtin-hfs.patch) mount root, proving the whole XNU boot chain
+# (0238..0265) reaches mountroot successfully. An empty HFS volume is enough:
+# init then fails to find /sbin/launchd, which is the expected next milestone.
+on:
+  workflow_dispatch:
+    inputs:
+      size_mb:
+        description: HFS+ volume size in MiB
+        default: "64"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  make:
+    runs-on: macos-15
+    steps:
+      - name: Create bare HFS+ root image
+        run: |
+          set -e
+          SIZE="${{ inputs.size_mb || '64' }}"
+          IMG=hfs-root.img
+          echo "=== creating ${SIZE} MiB bare HFS+ volume ==="
+          dd if=/dev/zero of="$IMG" bs=1m count="$SIZE"
+          DEV=$(hdiutil attach -nomount "$IMG" | awk 'NR==1{print $1}')
+          echo "=== attached: $DEV ==="
+          newfs_hfs -v "XNUROOT" -b 4096 "$DEV"
+          hdiutil detach "$DEV"
+          echo "=== verify volume header at offset 1024 ==="
+          xxd -s 1024 -l 16 "$IMG"
+          shasum -a 256 "$IMG" > SHA256SUMS
+          ls -lh "$IMG"
+          cat SHA256SUMS
+
+      - name: Publish HFS root image to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hfs-root-${{ github.run_id }}
+          name: HFS root image (Meizu 16T)
+          body: |
+            Bare HFS+ root volume for `fastboot flash userdata hfs-root.img`.
+            Volume header 'H+' at offset 1024; mounted by built-in cepheus_hfs.
+          files: |
+            hfs-root.img
+            SHA256SUMS
