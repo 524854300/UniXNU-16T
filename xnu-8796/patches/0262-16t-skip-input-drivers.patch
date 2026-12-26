@@ -1,0 +1,18 @@
+--- a/bsd/dev/cepheus_ufs.c
++++ b/bsd/dev/cepheus_ufs.c
+@@ -704,11 +704,10 @@
+ 	cepheus_sample_start();
+ 	/* Input drivers (HID services in iokit/Kernel/arm/hid/NabuHID.cpp). */
+ 	kernel_debug_string_early("0260 before cepheus_keys_init");
+-	cepheus_keys_init();
+-	kernel_debug_string_early("0260 before cepheus_touch_init");
+-	cepheus_touch_init();
+-	kernel_debug_string_early("0260 before cepheus_usb_probe");
+-	cepheus_usb_probe();
++	/* 0262: keys/touch/usb are optional HID/USB input drivers, not needed
++	 * for root mount. Skip them so cepheus_ufs_init() returns cleanly and
++	 * IOFindBSDRoot/setconf can finish. Revert by removing 0262. */
++	kernel_debug_string_early("0262 skip keys/touch/usb");
+ 	kernel_debug_string_early("0260 cepheus_ufs_init done");
+ 	return 0;
+ }

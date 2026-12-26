@@ -760,6 +760,13 @@ jobs:
         #       deadline) and UFS registers (UTRLDBR/IS/OCS) via physical-direct
         #       write to tell clock-stall from hardware-no-completion. Pure diag;
         #       revert by removing 0261.
+        # 0262: 0261 photo is a major breakthrough -- dbr0=0 (UFS doorbell
+        #       completes instantly), now0 advances (clock OK), TUR/GPT
+        #       partition/devfs node/cepheus_log_start all succeed; last step
+        #       "0260 before cepheus_keys_init" (seq 0x80) => hang in optional
+        #       HID/USB input drivers. 0262 skips keys/touch/usb so
+        #       cepheus_ufs_init() returns cleanly and mountroot can proceed.
+        #       Revert by removing 0262.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -934,7 +941,8 @@ jobs:
             0258-16t-bypass-ml-wait-max-cpus \
             0259-16t-force-ufs-root-branch \
             0260-16t-ufs-init-stage-locator \
-            0261-16t-ufs-scsi-stage-locator
+            0261-16t-ufs-scsi-stage-locator \
+            0262-16t-skip-input-drivers
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
