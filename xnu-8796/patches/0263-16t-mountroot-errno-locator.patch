@@ -1,0 +1,39 @@
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -124,6 +124,21 @@
+ 
+ /* 0255: reuse 0252 physical-direct-write stage channel */
+ extern void kernel_debug_string_early(const char *message);
++static void
++d263_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ #include <sys/monotonic.h>
+ 
+ #include <mach/mach_types.h>
+@@ -909,10 +924,14 @@
+ 		netboot = (mountroot == netboot_mountroot);
+ #endif
+ 
++	kernel_debug_string_early("0263 before vfs_mountroot");
++	d263_hex("0263 rootdev", (uint64_t)rootdev);
++	kernel_debug_string_early(rootdevice);
+ 		bsd_init_kprintf("vfs_mountroot\n");
+ 		if (0 == (err = vfs_mountroot())) {
+ 			break;
+ 		}
++	d263_hex("0263 mount err", (uint64_t)(unsigned int)err);
+ 		rootdevice[0] = '\0';
+ #if CONFIG_NETBOOT
+ 		if (netboot) {
