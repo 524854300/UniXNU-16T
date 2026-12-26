@@ -1,0 +1,58 @@
+--- a/bsd/dev/cepheus_ufs.c
++++ b/bsd/dev/cepheus_ufs.c
+@@ -40,6 +40,21 @@
+ #include <libkern/libkern.h>
+ #include <machine/atomic.h>
+ extern void kernel_debug_string_early(const char *message);
++static void
++d261_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ 
+ extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
+ /* osfmk/arm/machine_routines.h, not exported to the BSD layer */
+@@ -206,9 +221,13 @@
+ 	__builtin_arm_dsb(0xf);
+ 
+ 	ufs_wr(REG_UTRLDBR, 1);
++	kernel_debug_string_early("0261 after doorbell");
++	d261_hex("0261 dbr0", ufs_rd(REG_UTRLDBR));
++	d261_hex("0261 now0", mach_absolute_time());
+ 	uint64_t deadline;
+ 	nanoseconds_to_absolutetime(CMD_TIMEOUT_NS, &deadline);
+ 	deadline += mach_absolute_time();
++	d261_hex("0261 deadline", deadline);
+ 	bool sleepable = su.wait && su.ready && ml_get_interrupts_enabled() &&
+ 	    !ml_at_interrupt_context() && get_preemption_level() == 0;
+ 	uint64_t spin_until = 0, sleep_interval = 0;
+@@ -217,9 +236,19 @@
+ 		spin_until += mach_absolute_time();
+ 		nanoseconds_to_absolutetime(CMD_SLEEP_NS, &sleep_interval);
+ 	}
++	unsigned int d261_iter = 0;
+ 	while (ufs_rd(REG_UTRLDBR) & 1) {
+ 		uint64_t now = mach_absolute_time();
++		if (d261_iter == 0 || d261_iter == 0x100000u ||
++		    d261_iter == 0x200000u || d261_iter == 0x400000u) {
++			d261_hex("0261 now", now);
++			d261_hex("0261 dbr", ufs_rd(REG_UTRLDBR));
++			d261_hex("0261 is", ufs_rd(REG_IS));
++			d261_hex("0261 ocs", utrd->dw2);
++		}
++		d261_iter++;
+ 		if (now > deadline) {
++			kernel_debug_string_early("0261 TIMEOUT");
+ 			ufs_wr(REG_UTRLCLR, ~1u);
+ 			printf("CEPHEUS UFS: command 0x%02x timed out\n", cdb[0]);
+ 			return ETIMEDOUT;

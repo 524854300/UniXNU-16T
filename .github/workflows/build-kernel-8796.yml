@@ -752,6 +752,14 @@ jobs:
         #       pmap_find_phys / ufs_take_over_host / ufs_scsi_tur /
         #       ufs_find_partition / bdevsw_add / devfs_make_node) to pinpoint
         #       the exact hang. Pure diag; revert by removing 0260.
+        # 0261: 0260 photo pins last step to "0260 before ufs_scsi_tur" (seq
+        #       0x6e); "0260 after ufs_scsi_tur" and "0260 before
+        #       ufs_find_partition" NOT reached => permanent hang inside
+        #       ufs_scsi() (bsd/dev/cepheus_ufs.c) TUR command, with the 5s
+        #       CMD_TIMEOUT_NS never firing. 0261 dumps clock (mach_absolute_time,
+        #       deadline) and UFS registers (UTRLDBR/IS/OCS) via physical-direct
+        #       write to tell clock-stall from hardware-no-completion. Pure diag;
+        #       revert by removing 0261.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -925,7 +933,8 @@ jobs:
             0257-16t-vfsinit-stage-locator \
             0258-16t-bypass-ml-wait-max-cpus \
             0259-16t-force-ufs-root-branch \
-            0260-16t-ufs-init-stage-locator
+            0260-16t-ufs-init-stage-locator \
+            0261-16t-ufs-scsi-stage-locator
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
