@@ -1,0 +1,43 @@
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -655,6 +655,8 @@
+ IOFindBSDRoot( char * rootName, unsigned int rootNameSize,
+     dev_t * root, u_int32_t * oflags )
+ {
++	extern void kernel_debug_string_early(const char *message);
++	kernel_debug_string_early("0259 enter IOFindBSDRoot");
+ 	mach_timespec_t     t;
+ 	IOService *         service;
+ 	IORegistryEntry *   regEntry;
+@@ -683,6 +685,7 @@
+ 	assert(matching);
+ 	matching->setObject(gIOResourceMatchedKey, gIOBSDKey);
+ 
++	kernel_debug_string_early("0259 before waitForMatchingService");
+ 	if ((service = IOService::waitForMatchingService(matching, 30ULL * kSecondScale))) {
+ 		OSSafeReleaseNULL(service);
+ 	} else {
+@@ -690,6 +693,7 @@
+ 	}
+ 	matching->release();
+ 	matching = NULL;
++	kernel_debug_string_early("0259 after waitForMatchingService");
+ 
+ 	if (mountAttempts++) {
+ 		IOLog("mount(%d) failed\n", mountAttempts);
+@@ -775,11 +779,14 @@
+ 	/* Bring-up fallback: rd=ufsroot0 should arrive via the toml boot args,
+ 	 * but if the command line is ever lost the UFS root is still the only
+ 	 * root this board can ever mount (no IOMedia class), so take it. */
+-	if ((strcmp(rdBootVar, "ufsroot0") == 0) || (rdBootVar[0] == 0)) {
++	if (1) { /* 0259: force UFS root branch */
++	kernel_debug_string_early("0259 UFS branch");
+ 		extern int cepheus_ufs_rootdev(dev_t *dev);
+ 		IOLog("CEPHEUS: IOFindBSDRoot UFS branch, calling cepheus_ufs_rootdev\n");
+ 		OSSafeReleaseNULL(matching);
++	kernel_debug_string_early("0259 before cepheus_ufs_rootdev");
+ 		int ufs_error = cepheus_ufs_rootdev(root);
++	kernel_debug_string_early("0259 after cepheus_ufs_rootdev");
+ 		IOLog("CEPHEUS: cepheus_ufs_rootdev returned %d\n", ufs_error);
+ 		if (ufs_error) {
+ 			panic("IOFindBSDRoot: CEPHEUS UFS root %s unavailable: %d", rdBootVar, ufs_error);

@@ -734,6 +734,16 @@ jobs:
         #             callers (mcache_init/mbinit/kperf/...) proceed with
         #             machine_info.max_cpus (set early by machine_conf()).
         #             Revert by removing 0258.
+        # 0259   16T: 0258 photo advances past mcache_init/mbinit/domaininit/
+        #             memorystatus_init/bsd_autoconf/inittodr all the way to
+        #             "0255 before setconf" (seq 0x5e); "0255 after setconf"
+        #             NOT reached => stuck in setconf() -> IOFindBSDRoot().
+        #             Apple IOKitBSDInit.cpp UFS branch only runs when
+        #             rdBootVar=="ufsroot0" or empty; otherwise falls into
+        #             IOService::waitForService() silent wait (no IOMedia on
+        #             this board). 0259 forces the UFS branch (if (1)) and
+        #             adds 0259 stage markers around waitForMatchingService
+        #             and cepheus_ufs_rootdev. Revert by removing 0259.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -905,7 +915,8 @@ jobs:
             0255-16t-bsd-init-stage-locator \
             0256-16t-skip-iokit-init-time \
             0257-16t-vfsinit-stage-locator \
-            0258-16t-bypass-ml-wait-max-cpus
+            0258-16t-bypass-ml-wait-max-cpus \
+            0259-16t-force-ufs-root-branch
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
