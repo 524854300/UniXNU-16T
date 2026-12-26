@@ -1,0 +1,58 @@
+--- a/bsd/vfs/vfs_subr.c
++++ b/bsd/vfs/vfs_subr.c
+@@ -1205,6 +1205,22 @@
+  * works or we have tried them all.
+  */
+ extern int (*mountroot)(void);
++extern void kernel_debug_string_early(const char *message);
++static void
++d264_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ 
+ int
+ vfs_mountroot(void)
+@@ -1248,6 +1264,7 @@
+ 	 * so keep a local copy for some house keeping.
+ 	 */
+ 	bdevvp_rootvp = rootvp;
++	kernel_debug_string_early("0264 bdevvp ok");
+ 
+ 	for (vfsp = vfsconf; vfsp; vfsp = vfsp->vfc_next) {
+ 		if (vfsp->vfc_mountroot == NULL
+@@ -1255,6 +1272,8 @@
+ 			continue;
+ 		}
+ 
++	kernel_debug_string_early("0264 try fs:");
++	kernel_debug_string_early(vfsp->vfc_name);
+ 		mp = vfs_rootmountalloc_internal(vfsp, "root_device");
+ 		mp->mnt_devvp = rootvp;
+ #if defined(ARM64_BOARD_CONFIG_CEPHEUS)
+@@ -1275,6 +1294,7 @@
+ 		} else {
+ 			error = VFS_MOUNT(mp, rootvp, 0, ctx);
+ 		}
++	d264_hex("0264 fs err", (uint64_t)(unsigned int)error);
+ 
+ 		if (!error) {
+ 			if (bdevvp_rootvp != rootvp) {
+@@ -1407,6 +1427,7 @@
+ 		}
+ 	}
+ 	KDBG_RELEASE(DBG_MOUNTROOT | DBG_FUNC_END, error ? error : ENODEV, 4);
++	kernel_debug_string_early("0264 return ENODEV");
+ 	return ENODEV;
+ }
+ 

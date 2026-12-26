@@ -773,6 +773,13 @@ jobs:
         #       vfs_mountroot() errno, rootdev and rootdevice via physical-direct
         #       write to pinpoint why UFS root mount fails. Pure diag; revert by
         #       removing 0263.
+        # 0264: 0263 photo gives "0263 mount err=0000000000000013" (ENODEV=19),
+        #       "0263 rootdev=0000000002000000" (major 2, minor 0), "ufsroot0".
+        #       vfs_mountroot() returns ENODEV only after bdevvp(rootdev)
+        #       succeeds AND every registered fs's vfc_mountroot fails. 0264
+        #       dumps bdevvp status and each fs (vfc_name + errno) to pinpoint
+        #       which filesystem rejects the root volume and why. Pure diag;
+        #       revert by removing 0264.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -949,7 +956,8 @@ jobs:
             0260-16t-ufs-init-stage-locator \
             0261-16t-ufs-scsi-stage-locator \
             0262-16t-skip-input-drivers \
-            0263-16t-mountroot-errno-locator
+            0263-16t-mountroot-errno-locator \
+            0264-16t-vfs-mountroot-errno-locator
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
