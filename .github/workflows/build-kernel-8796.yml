@@ -716,6 +716,13 @@ jobs:
         #             ("IORTC", 30s) which never gets a registered IORTC
         #             service on this board. 0256 bypasses that wait and calls
         #             clock_initialize_calendar() directly. Revert by removing 0256.
+        # 0257   16T: 0256 photo shows "0256 skip IOKitInitializeTime" + "0255 before
+        #             vfsinit" (seq 0x4e), but "0255 mbinit done" NOT reached =>
+        #             hang in vfsinit()..mbinit(). Disassembly shows _mcache_init and
+        #             _mbinit both call _ml_wait_max_cpus (same silent CPU wait as
+        #             0254's kperf). 0257 inserts kernel_debug_string_early("0257 <step>")
+        #             markers around each call to pin the exact function. Pure diag;
+        #             revert by removing 0257.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -885,7 +892,8 @@ jobs:
             0253-16t-late-boot-stage-locator \
             0254-16t-skip-kperf-init-early \
             0255-16t-bsd-init-stage-locator \
-            0256-16t-skip-iokit-init-time
+            0256-16t-skip-iokit-init-time \
+            0257-16t-vfsinit-stage-locator
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
