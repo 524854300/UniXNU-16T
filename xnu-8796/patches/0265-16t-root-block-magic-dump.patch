@@ -1,0 +1,26 @@
+--- a/bsd/vfs/vfs_subr.c
++++ b/bsd/vfs/vfs_subr.c
+@@ -1265,6 +1265,23 @@
+ 	 */
+ 	bdevvp_rootvp = rootvp;
+ 	kernel_debug_string_early("0264 bdevvp ok");
++	{
++		buf_t bp265 = NULL;
++		int e265 = (int)buf_meta_bread(rootvp, 0, 4096, NOCRED, &bp265);
++		if (e265) {
++			d264_hex("0265 bread err", (uint64_t)(unsigned int)e265);
++		} else if (bp265) {
++			const uint8_t *p265 = (const uint8_t *)buf_dataptr(bp265);
++			uint32_t w0 = 0, w400 = 0, w438 = 0;
++			memcpy(&w0, p265 + 0, 4);
++			memcpy(&w400, p265 + 1024, 4);
++			memcpy(&w438, p265 + 1080, 4);
++			d264_hex("0265 b0", (uint64_t)w0);
++			d264_hex("0265 b400", (uint64_t)w400);
++			d264_hex("0265 b438", (uint64_t)w438);
++			buf_brelse(bp265);
++		}
++	}
+ 
+ 	for (vfsp = vfsconf; vfsp; vfsp = vfsp->vfc_next) {
+ 		if (vfsp->vfc_mountroot == NULL

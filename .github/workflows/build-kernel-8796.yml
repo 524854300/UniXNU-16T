@@ -780,6 +780,14 @@ jobs:
         #       dumps bdevvp status and each fs (vfc_name + errno) to pinpoint
         #       which filesystem rejects the root volume and why. Pure diag;
         #       revert by removing 0264.
+        # 0265: 0264 photo shows mockfs and hfs both return "0264 fs err=...16"
+        #       (EINVAL=22), with 0261 dbr0=0 (UFS block reads succeed), so
+        #       the root volume's first block matches neither Mach-O (mockfs)
+        #       nor HFS/HFS+ signature (hfs). 0265 dumps the root volume's
+        #       first 4 KiB magic words (offset 0 / 1024 / 1080: Mach-O, f2fs,
+        #       HFS 'H+'/'(HX'/'BD', ext4 0xef53) to identify what filesystem
+        #       actually lives on the userdata GPT partition. Pure diag;
+        #       revert by removing 0265.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -957,7 +965,8 @@ jobs:
             0261-16t-ufs-scsi-stage-locator \
             0262-16t-skip-input-drivers \
             0263-16t-mountroot-errno-locator \
-            0264-16t-vfs-mountroot-errno-locator
+            0264-16t-vfs-mountroot-errno-locator \
+            0265-16t-root-block-magic-dump
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
