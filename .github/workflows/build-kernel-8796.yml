@@ -723,6 +723,17 @@ jobs:
         #             0254's kperf). 0257 inserts kernel_debug_string_early("0257 <step>")
         #             markers around each call to pin the exact function. Pure diag;
         #             revert by removing 0257.
+        # 0258   16T: 0257 photo pins last step to "0257 before mcache_init"
+        #             (seq 0x55), "0257 mcache_init done" NOT reached =>
+        #             _ml_wait_max_cpus() silent sleep. Disassembly + Apple
+        #             osfmk/arm/machine_routines_common.c confirm it waits for
+        #             max_cpus_initialized==MAX_CPUS_SET, only set by
+        #             ml_set_max_cpus() from secondary CPUs that never come up
+        #             on 928Q. 0258 forces max_cpus_initialized=MAX_CPUS_SET
+        #             under max_cpus_lock inside ml_wait_max_cpus(), so all
+        #             callers (mcache_init/mbinit/kperf/...) proceed with
+        #             machine_info.max_cpus (set early by machine_conf()).
+        #             Revert by removing 0258.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -893,7 +904,8 @@ jobs:
             0254-16t-skip-kperf-init-early \
             0255-16t-bsd-init-stage-locator \
             0256-16t-skip-iokit-init-time \
-            0257-16t-vfsinit-stage-locator
+            0257-16t-vfsinit-stage-locator \
+            0258-16t-bypass-ml-wait-max-cpus
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
