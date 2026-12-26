@@ -1,0 +1,95 @@
+--- a/bsd/dev/cepheus_ufs.c
++++ b/bsd/dev/cepheus_ufs.c
+@@ -33,6 +33,7 @@
+ #include <pexpert/pexpert.h>
+ #include <pexpert/device_tree.h>
+ #include <libkern/libkern.h>
++extern void kernel_debug_string_early(const char *message);
+ 
+ extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
+ /* osfmk/arm/machine_routines.h, not exported to the BSD layer */
+@@ -457,12 +458,14 @@
+ static int
+ cepheus_ufs_init(void)
+ {
++	kernel_debug_string_early("0260 enter cepheus_ufs_init");
+ 	DTEntry node;
+ 	uintptr_t const *reg = NULL;
+ 	unsigned int size = 0;
+ 	char want[64] = "userdata";
+ 	int error;
+ 
++	kernel_debug_string_early("0260 before DT lookup");
+ 	if (SecureDTLookupEntry(NULL, "/cepheus-ufs", &node) != kSuccess ||
+ 	    SecureDTGetProperty(node, "reg", (void const **)&reg, &size) != kSuccess ||
+ 	    size < 2 * sizeof(uintptr_t)) {
+@@ -471,13 +474,18 @@
+ 	}
+ 	PE_parse_boot_argn("ufsroot", want, sizeof(want));
+ 
++	kernel_debug_string_early("0260 before ml_io_map");
+ 	su.regs = ml_io_map(reg[0], reg[1]);
++	kernel_debug_string_early("0260 after ml_io_map");
++	kernel_debug_string_early("0260 before kmem_alloc_contig");
+ 	if (kmem_alloc_contig(kernel_map, &su.dma, DMA_SIZE, PAGE_MASK, 0, 0,
+ 	    KMA_DATA | KMA_ZERO | KMA_PERMANENT, VM_KERN_MEMORY_IOKIT) != KERN_SUCCESS) {
+ 		printf("CEPHEUS UFS: no contiguous DMA memory\n");
+ 		return ENOMEM;
+ 	}
++	kernel_debug_string_early("0260 after kmem_alloc_contig");
+ 	ppnum_t pn = pmap_find_phys(kernel_pmap, (addr64_t)su.dma);
++	kernel_debug_string_early("0260 after pmap_find_phys");
+ 	if (!pn) {
+ 		return ENOMEM;
+ 	}
+@@ -486,21 +494,28 @@
+ 	su.secsize = DEV_BSIZE;
+ 
+ 	lck_mtx_lock(&cepheus_ufs_lock);
++	kernel_debug_string_early("0260 before ufs_take_over_host");
+ 	error = ufs_take_over_host();
+ 	if (!error) {
++	kernel_debug_string_early("0260 after ufs_take_over_host");
+ 		static const uint8_t tur[6] = { 0x00 };
+ 		/* The first command after the bootloader may report a unit attention. */
++	kernel_debug_string_early("0260 before ufs_scsi_tur");
+ 		for (int i = 0; i < 3 && (error = ufs_scsi(tur, sizeof(tur), 0)); i++) {
+-		}
+-	}
++	kernel_debug_string_early("0260 after ufs_scsi_tur");
++		}
++	}
++	kernel_debug_string_early("0260 before ufs_find_partition");
+ 	if (!error) {
+ 		error = ufs_find_partition(want);
++	kernel_debug_string_early("0260 after ufs_find_partition");
+ 	}
+ 	lck_mtx_unlock(&cepheus_ufs_lock);
+ 	if (error) {
+ 		return error;
+ 	}
+ 
++	kernel_debug_string_early("0260 before bdevsw_add");
+ 	su.bmajor = bdevsw_add(-1, &cepheus_ufs_bdevsw);
+ 	if (su.bmajor < 0) {
+ 		return ENXIO;
+@@ -512,9 +527,11 @@
+ 	su.bdev = makedev(su.bmajor, 0);
+ 	devfs_make_node(su.bdev, DEVFS_BLOCK, UID_ROOT, GID_OPERATOR, 0640, "ufsroot0");
+ 	devfs_make_node(makedev(su.cmajor, 0), DEVFS_CHAR, UID_ROOT, GID_OPERATOR, 0640, "rufsroot0");
++	kernel_debug_string_early("0260 before devfs_make_node");
+ 	su.ready = true;
+ 	printf("CEPHEUS UFS: \"%s\" on LUN %u: first block 0x%llx, %llu MiB, read-only\n",
+ 	    want, su.lun, su.first_block, su.nblocks * UFS_BLOCK >> 20);
++	kernel_debug_string_early("0260 cepheus_ufs_init done");
+ 	return 0;
+ }
+ 
+@@ -524,6 +541,7 @@
+ int
+ cepheus_ufs_rootdev(dev_t *dev)
+ {
++	kernel_debug_string_early("0260 enter cepheus_ufs_rootdev");
+ 	if (!su.ready) {
+ 		int error = cepheus_ufs_init();
+ 		if (error) {

@@ -744,6 +744,14 @@ jobs:
         #             this board). 0259 forces the UFS branch (if (1)) and
         #             adds 0259 stage markers around waitForMatchingService
         #             and cepheus_ufs_rootdev. Revert by removing 0259.
+        # 0260: 0259 photo pins last step to "0259 before cepheus_ufs_rootdev"
+        #       (seq 0x63); "0259 after cepheus_ufs_rootdev" NOT reached and
+        #       no panic after 20min => permanent silent hang inside
+        #       cepheus_ufs_init() (bsd/dev/cepheus_ufs.c). Adds 18 0260 stage
+        #       markers (DT lookup / ml_io_map / kmem_alloc_contig /
+        #       pmap_find_phys / ufs_take_over_host / ufs_scsi_tur /
+        #       ufs_find_partition / bdevsw_add / devfs_make_node) to pinpoint
+        #       the exact hang. Pure diag; revert by removing 0260.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -916,7 +924,8 @@ jobs:
             0256-16t-skip-iokit-init-time \
             0257-16t-vfsinit-stage-locator \
             0258-16t-bypass-ml-wait-max-cpus \
-            0259-16t-force-ufs-root-branch
+            0259-16t-force-ufs-root-branch \
+            0260-16t-ufs-init-stage-locator
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
