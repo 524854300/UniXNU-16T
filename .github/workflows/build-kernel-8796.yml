@@ -788,6 +788,13 @@ jobs:
         #       HFS 'H+'/'(HX'/'BD', ext4 0xef53) to identify what filesystem
         #       actually lives on the userdata GPT partition. Pure diag;
         #       revert by removing 0265.
+        # 0268: iOS16 root-volume boot reaches cepheus_early_panic() but its
+        #       own text print faults at far=0x9c740400 (x15=early_fb
+        #       0x9c000000, pixel row 1760 = 0x740400), a second Translation
+        #       fault masking the original panic. The V=P bootstrap fb window
+        #       covers only the first ~7.25 MiB; guard every fb store with
+        #       AT S1E1W / PAR_EL1.F so unmapped rows are skipped/wrapped and
+        #       the original panic text is fully visible.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -966,7 +973,8 @@ jobs:
             0262-16t-skip-input-drivers \
             0263-16t-mountroot-errno-locator \
             0264-16t-vfs-mountroot-errno-locator \
-            0265-16t-root-block-magic-dump
+            0265-16t-root-block-magic-dump \
+            0268-16t-guard-fb-stores-at-probe
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
