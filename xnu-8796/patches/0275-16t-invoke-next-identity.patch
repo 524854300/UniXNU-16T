@@ -1,17 +1,10 @@
 diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
 --- a/osfmk/kern/sched_prim.c
 +++ b/osfmk/kern/sched_prim.c
-@@ -2986,3 +2986,13 @@
- 	assert(thread->runq == PROCESSOR_NULL);
-+	/* 0275: main vm_pageout thread is giving up CPU (continuation ==
-+	 * vm_pageout_continue). Reveal the identity of the thread we switch
-+	 * to: its continuation and task, to tell pid1/bsdinit_task from an
-+	 * idle or unrelated kernel thread. 0274 removed the FB block writes
-+	 * so KB# text milestones stay live and safe. */
-+	if (continuation == (thread_continue_t)vm_pageout_continue) {
-+		d272_hex("0275 inv next", (uint64_t)(uintptr_t)thread);
-+		d272_hex("0275 inv cont", (uint64_t)(uintptr_t)thread->continuation);
-+		d272_hex("0275 inv task", (uint64_t)(uintptr_t)get_threadtask(thread));
-+	}
- 
- 	/* Update SFI class based on other factors */
+@@ -3872,3 +3872,6 @@
+ 			d272_hex("0273 vpc new", (uint64_t)(uintptr_t)new_thread);
++			d272_hex("0275 inv next", (uint64_t)(uintptr_t)new_thread);
++			d272_hex("0275 inv cont", (uint64_t)(uintptr_t)new_thread->continuation);
++			d272_hex("0275 inv task", (uint64_t)(uintptr_t)get_threadtask(new_thread));
+ 		}
+ 	} while (!thread_invoke(self, new_thread, reason));
