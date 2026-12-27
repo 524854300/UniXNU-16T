@@ -1,0 +1,21 @@
+diff --git a/osfmk/arm/pmap/pmap.c b/osfmk/arm/pmap/pmap.c
+index 0000000..1111111 100644
+--- a/osfmk/arm/pmap/pmap.c
++++ b/osfmk/arm/pmap/pmap.c
+@@ -1647,6 +1647,16 @@
+ 
+ 	pmap_simple_lock(&asid_lock);
+ 
++	/* 0283: 0120 left asid_bitmap as low-VA (=PA avail_start) so early
++	 * bitmap_full() in pmap_bootstrap() could write it under the 1:1 static
++	 * map. Once the kernel physmap is active that low VA is unmapped; convert
++	 * to the physmap high VA once on the first real ASID allocation (pid1
++	 * user pmap). Same underlying PA, so bitmap_full() state is preserved. */
++	if (((uintptr_t)asid_bitmap) < 0x100000000ULL) {
++		asid_bitmap = (bitmap_t*)phystokv((pmap_paddr_t)asid_bitmap);
++		cepheus_early_mark(8, "pb 0283: asid highVA");
++	}
++
+ 	if (__probable(pmap_asid_plru)) {
+ 		unsigned plru_index = 0;
+ 		uint64_t lowest_gen = asid_plru_generation[0];

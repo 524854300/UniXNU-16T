@@ -899,6 +899,14 @@ jobs:
         #       starved pid1. Lower the BASEPRI_VM constant itself once (91 -> 15)
         #       in osfmk/kern/sched.h so ALL VM-family threads (vm_object_reaper,
         #       vm_compressor, etc.) fall below pid1 default 31. Revert by removing 0282.
+        # 0283: 0282 photo = BREAKTHROUGH: pid1 ran bsd_utaskbootstrap done /
+        #       after_bsd_init / serial_keyboard_init done, then _alloc_asid+0xb0
+        #       Data Abort reading asid_bitmap[0]=0xc6154000 (low VA = PA left by
+        #       0120's asid_bitmap=avail_start). Early pmap_bootstrap wrote it under
+        #       the 1:1 static map, but once physmap is active that low VA is
+        #       unmapped. Convert asid_bitmap to phystokv() high VA once on the
+        #       first real ASID allocation; same PA so bitmap_full state preserved.
+        #       Revert by removing 0283.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1090,7 +1098,8 @@ jobs:
             0277-16t-guard-panic-raw-reads \
             0278-16t-pid1-sched-diag \
             0281-16t-lower-vm-pageout-priority \
-            0282-16t-lower-basepri-vm
+            0282-16t-lower-basepri-vm \
+            0283-16t-asid-bitmap-phystokv
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
