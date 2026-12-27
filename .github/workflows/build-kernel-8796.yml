@@ -818,6 +818,16 @@ jobs:
         #       vm_pageout entry, and ast_taken_user (first user return) to
         #       distinguish 'pid1 never scheduled' vs 'vm_pageout stall'.
         #       Pure diag; revert by removing 0270.
+        # 0271: 0270 photo shows bsd_utaskbootstrap fully done (pid1 thread
+        #       created ffffffe1b333a5820, act_set_astbsd / ipc_task_enable /
+        #       done all printed), vm_pageout enter + self + after splsched
+        #       printed, but NO 0270 ast_user and NO 0269 bsdinit_task enter,
+        #       and 0247 N=0x200 frozen (LR0=_compact_id_get LR1=_thread_create_internal).
+        #       => hang is INSIDE vm_pageout() after splsched() and no thread
+        #       is ever switched in. 0271 adds pure string anchors after splx,
+        #       after free_reserve, before/after external_iothread, and before
+        #       vm_pageout_continue to pinpoint the exact stall point.
+        #       Pure diag; revert by removing 0271.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -999,7 +1009,8 @@ jobs:
             0265-16t-root-block-magic-dump \
             0268-16t-guard-fb-stores-at-probe \
             0269-16t-launchd-exec-anchor \
-            0270-16t-sched-wakeup-anchor
+            0270-16t-sched-wakeup-anchor \
+            0271-16t-vm-pageout-inner-anchor
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
