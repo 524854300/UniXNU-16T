@@ -1,0 +1,17 @@
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -1784,5 +1784,12 @@
+ 	adrp	x7, EXT(cepheus_marks_fbpa)@page
+ 	add	x7, x7, EXT(cepheus_marks_fbpa)@pageoff
+-	str	x6, [x7]
++	/* 0274: keep cepheus_marks_fbpa = 0 so every C-world Cxxx_BLK
++	 * raw physical framebuffer block write (guarded by >= 0x10000000)
++	 * is a no-op. Those bare PA stores fault with Data Abort once the
++	 * kernel switches to a per-process pmap / builds page tables
++	 * (0273: pc=_ptd_alloc+0x3c, lr=_pmap_expand+0x1e8, far=0x93c336b78).
++	 * The KB# text milestones use the separate early_fb (0010z) plus
++	 * the 0268 cepheus_early_va_ok() translation guard and stay live. */
++	str	xzr, [x7]
+ 	dsb	sy
+ 	/* 0162 anchor: bright-yellow block at fb(40,1300), 40x40.

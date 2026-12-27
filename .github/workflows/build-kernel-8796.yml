@@ -848,6 +848,16 @@ jobs:
         #       self / vpc new (thread_select result) / vpc invoked, to reveal
         #       which thread the scheduler picks when VM_pageout main thread
         #       first blocks. Pure diag; revert by removing 0273.
+        # 0274: 0273 photo shows scheduler DID switch to new thread
+        #       (vpc new=fffffe222c1ed820) then Kernel data abort at
+        #       pc=_ptd_alloc+0x3c / lr=_pmap_expand+0x1e8, far=0x93c336b78:
+        #       our own Cxxx_BLK raw physical FB block writes (via
+        #       cepheus_marks_fbpa) fault once the kernel is in per-process
+        #       pmap / building page tables. 0274 zeroes cepheus_marks_fbpa
+        #       in start.s so all C-world Cxxx_BLK bare PA stores become
+        #       no-ops; KB# text milestones still use early_fb + 0268 va_ok
+        #       guard. This is the "clean kernel" test to let pid1/launchd
+        #       actually boot. Revert by removing 0274.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1032,7 +1042,8 @@ jobs:
             0270-16t-sched-wakeup-anchor \
             0271-16t-vm-pageout-inner-anchor \
             0272-16t-sched-switch-anchor \
-            0273-16t-vpc-block-select-anchor
+            0273-16t-vpc-block-select-anchor \
+            0274-16t-disable-physical-fb-blocks
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
