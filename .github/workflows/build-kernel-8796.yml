@@ -886,18 +886,14 @@ jobs:
         #       recommended + pset_runq/rtq counts + selected thread state/pri/
         #       bound_processor + pid1 thread state/pri/bound/continuation to
         #       pin down why pid1 is never selected. Pure diag; revert by removing 0278.
-        # 0279: 0278 photo proved pid1 IS created (TH_RUN, unbound, pri=31) but
-        #       starved by 4 realtime vm_pageout_iothread_external threads (pri=91,
-        #       rtq=4): thread_select always prefers rt_runq over normal runq.
-        #       Boost pid1 to realtime 100 (>91) at end of bsd_utaskbootstrap()
-        #       so it can be dispatched on CPU0 and enter bsdinit_task/launchd.
-        #       execve resets user priority; revert by removing 0279.
-        # 0280: 0279 photo showed p1 pri=0x3f=63 (clamped from 100 by
-        #       sched_set_kernel_thread_priority's min(pri, max_priority=63)),
-        #       still < the 91 vm_pageout thread that keeps getting selected.
-        #       Unclamp pid1's max_priority/req_base_pri/base_pri to 100 and
-        #       re-apply thread_kern_set_pri(100) in thread_block_reason() so
-        #       thread_select can finally dispatch pid1. Revert by removing 0280.
+        # 0279/0280 REVERTED: raising pid1 to realtime priority hit XNU hard
+        #       assert(priority < BASEPRI_RTQUEUES=97) at priority.c:292 because
+        #       pid1 (user/initproc) ceiling is MAXPRI_USER=63 and cannot enter
+        #       realtime. 0280 photo: priority.c:292 Assertion failed.
+        # 0281: lower the vm_pageout family (main thread + external/internal
+        #       iothreads) from BASEPRI_VM(91) to 15 (< pid1 default 31) in
+        #       osfmk/vm/vm_pageout.c, so pid1 is strictly preferred by
+        #       thread_select on the single online CPU0. Revert by removing 0281.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1088,8 +1084,7 @@ jobs:
             0276-16t-pid1-thread-anchor \
             0277-16t-guard-panic-raw-reads \
             0278-16t-pid1-sched-diag \
-            0279-16t-pid1-realtime-boost \
-            0280-16t-pid1-maxpri-unclamp
+            0281-16t-lower-vm-pageout-priority
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

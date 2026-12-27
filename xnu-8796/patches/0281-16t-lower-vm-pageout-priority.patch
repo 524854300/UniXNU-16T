@@ -1,0 +1,38 @@
+diff --git a/osfmk/vm/vm_pageout.c b/osfmk/vm/vm_pageout.c
+--- a/osfmk/vm/vm_pageout.c
++++ b/osfmk/vm/vm_pageout.c
+@@ -5138,13 +5138,14 @@
+ 		sched_set_kernel_thread_priority(self, MAXPRI_THROTTLE);
+ 		thread_set_eager_preempt(self);
+ 	} else {
+-		sched_set_kernel_thread_priority(self, BASEPRI_VM);
++		sched_set_kernel_thread_priority(self, 15 /* 0281: < pid1 pri 31 */);
+ 	}
+ 
+ #else /* CONFIG_VPS_DYNAMIC_PRIO */
+ 
+ 	vps_dynamic_priority_enabled = FALSE;
+-	sched_set_kernel_thread_priority(self, BASEPRI_VM);
++	sched_set_kernel_thread_priority(self, 15 /* 0281 */);
++	kernel_debug_string_early("0281 vm_pageout pri 15");
+ 
+ #endif /* CONFIG_VPS_DYNAMIC_PRIO */
+ 
+@@ -5294,7 +5295,7 @@
+ 	kernel_debug_string_early("0271 before external_iothread");
+ 
+ 	result = kernel_thread_start_priority((thread_continue_t)vm_pageout_iothread_external,
+-	    (void *)ethr, BASEPRI_VM,
++	    (void *)ethr, 15 /* 0281 */,
+ 	    &(ethr->pgo_iothread));
+ 	if (result != KERN_SUCCESS) {
+ 		panic("vm_pageout: Unable to create external thread (%d)\n", result);
+@@ -5455,7 +5456,7 @@
+ #endif /* DEVELOPMENT || DEBUG */
+ 		sched_cond_init(&(iq->pgo_wakeup));
+ 		result = kernel_thread_start_priority((thread_continue_t)vm_pageout_iothread_internal,
+-		    (void *)iq, BASEPRI_VM,
++		    (void *)iq, 15 /* 0281 */,
+ 		    &(iq->pgo_iothread));
+ 
+ 		if (result != KERN_SUCCESS) {
