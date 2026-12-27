@@ -1,0 +1,125 @@
+diff --git a/osfmk/arm64/cepheus_early.c b/osfmk/arm64/cepheus_early.c
+--- a/osfmk/arm64/cepheus_early.c
++++ b/osfmk/arm64/cepheus_early.c
+@@ -116,6 +116,17 @@
+ 	    : "=r"(par) : "r"(va) : "memory");
+ 	return (par & 1ULL) == 0ULL;
+ }
++
++/* 0277: guard raw physical/low-VA reads in the early-panic dump path.
++ * Once the kernel switches to a per-process pmap, hard-coded PA/LowVA
++ * addresses (0237 _lkpa=0xc6117264, _lkva, 0240 _ptep/pvht, 0243 saved
++ * state) have no mapped VA and a bare load raises a secondary Data
++ * Abort that masks the original panic (0276: pc=_cepheus_early_panic+0x534
++ * = ldr w19,[x28], x28=0xc6117264). AT S1E1W + PAR_EL1.F makes them safe. */
++#define CEPHEUS_RD32(p) \
++	(cepheus_early_va_ok((uintptr_t)(p)) ? *(const volatile uint32_t *)(p) : 0u)
++#define CEPHEUS_RD64(p) \
++	(cepheus_early_va_ok((uintptr_t)(p)) ? *(const volatile uint64_t *)(p) : 0ULL)
+ 
+ static void
+ cepheus_early_clear_row(void)
+@@ -540,8 +551,8 @@
+ 			    (_fp & 7u)) {
+ 				break;
+ 			}
+-			uintptr_t _lr = *(uintptr_t *)(_fp + 8);
+-			uintptr_t _nf = *(uintptr_t *)(_fp);
++			uintptr_t _lr = (uintptr_t)CEPHEUS_RD64((const uint64_t *)(_fp + 8));
++			uintptr_t _nf = (uintptr_t)CEPHEUS_RD64((const uint64_t *)(_fp));
+ 			cepheus_early_string("\nBT"); cepheus_early_dec(_bi);
+ 			cepheus_early_string("="); cepheus_early_hex(_lr);
+ 			if (_nf <= _fp) {
+@@ -573,24 +584,24 @@
+ 		cepheus_early_string(" PB="); cepheus_early_hex(_pb);
+ 		cepheus_early_string("\nSK="); cepheus_early_hex(_lkpa - _pb + _vb);
+ 		uint64_t _l1va = (_ttbr1 & _am) - _pb + _vb;
+-		uint64_t _l1e = ((const uint64_t *)_l1va)[(0xfffffe0008917264ULL >> 36) & 0x7ffULL];
++		uint64_t _l1e = CEPHEUS_RD64((const uint64_t *)_l1va + ((0xfffffe0008917264ULL >> 36) & 0x7ffULL));
+ 		cepheus_early_string("\nL1="); cepheus_early_hex(_l1e);
+ 		if (_l1e & 1ULL) {
+ 			uint64_t _l2va = (_l1e & _am) - _pb + _vb;
+-			uint64_t _l2e = ((const uint64_t *)_l2va)[(0xfffffe0008917264ULL >> 25) & 0x7ffULL];
++			uint64_t _l2e = CEPHEUS_RD64((const uint64_t *)_l2va + ((0xfffffe0008917264ULL >> 25) & 0x7ffULL));
+ 			cepheus_early_string(" L2="); cepheus_early_hex(_l2e);
+ 			if (_l2e & 1ULL) {
+ 				uint64_t _l3va = (_l2e & _am) - _pb + _vb;
+-				uint64_t _l3e = ((const uint64_t *)_l3va)[(0xfffffe0008917264ULL >> 14) & 0x7ffULL];
++				uint64_t _l3e = CEPHEUS_RD64((const uint64_t *)_l3va + ((0xfffffe0008917264ULL >> 14) & 0x7ffULL));
+ 				cepheus_early_string("\nL3="); cepheus_early_hex(_l3e);
+ 				cepheus_early_string(" PA=");
+ 				cepheus_early_hex((_l3e & 0x0000ffffffffc000ULL) | (0xfffffe0008917264ULL & 0x3fffULL));
+ 			}
+ 		}
+ 		cepheus_early_string("\nK32=");
+-		cepheus_early_hex_digits(*(const volatile uint32_t *)_lkva, 8);
++		cepheus_early_hex_digits(CEPHEUS_RD32(_lkva), 8);
+ 		cepheus_early_string(" P32=");
+-		cepheus_early_hex_digits(*(const volatile uint32_t *)_lkpa, 8);
++		cepheus_early_hex_digits(CEPHEUS_RD32(_lkpa), 8);
+ 		cepheus_early_putc('\n');
+ 	}
+ 	/* 0240: diagnose pmap_remove_pv "unexpected PV head 0x2000000000000000".
+@@ -611,27 +622,27 @@
+ 		const uint64_t _vb = (uint64_t)gVirtBase, _pb = (uint64_t)gPhysBase;
+ 		uint64_t _ttbr1;
+ 		__asm__ volatile("mrs %0, ttbr1_el1" : "=r"(_ttbr1));
+-		const uint64_t _pte = *(const volatile uint64_t *)_ptep;
++		const uint64_t _pte = CEPHEUS_RD64(_ptep);
+ 
+ 		cepheus_early_string("\n0240 PVHT="); cepheus_early_hex(pvht);
+ 		cepheus_early_string(" PAI="); cepheus_early_hex_digits(_pai, 4);
+ 		cepheus_early_string(" PH="); cepheus_early_hex(_pvh);
+ 		cepheus_early_string("\nPTE="); cepheus_early_hex(_pte);
+ 		cepheus_early_string(" PTEPA="); cepheus_early_hex(_pte & _am);
+-		cepheus_early_string("\nH0="); cepheus_early_hex(*(const volatile uint64_t *)(pvht + 0));
+-		cepheus_early_string(" H8b="); cepheus_early_hex(*(const volatile uint64_t *)(pvht + 0x8b * 8));
+-		cepheus_early_string("\nH8c="); cepheus_early_hex(*(const volatile uint64_t *)(pvht + 0x8c * 8));
+-		cepheus_early_string(" H8d="); cepheus_early_hex(*(const volatile uint64_t *)(pvht + 0x8d * 8));
++		cepheus_early_string("\nH0="); cepheus_early_hex(CEPHEUS_RD64((const uint64_t *)(pvht + 0)));
++		cepheus_early_string(" H8b="); cepheus_early_hex(CEPHEUS_RD64((const uint64_t *)(pvht + 0x8b * 8)));
++		cepheus_early_string("\nH8c="); cepheus_early_hex(CEPHEUS_RD64((const uint64_t *)(pvht + 0x8c * 8)));
++		cepheus_early_string(" H8d="); cepheus_early_hex(CEPHEUS_RD64((const uint64_t *)(pvht + 0x8d * 8)));
+ 		uint64_t _l1va = (_ttbr1 & _am) - _pb + _vb;
+-		uint64_t _l1e = ((const uint64_t *)_l1va)[(_pvh >> 36) & 0x7ffULL];
++		uint64_t _l1e = CEPHEUS_RD64((const uint64_t *)_l1va + ((_pvh >> 36) & 0x7ffULL));
+ 		cepheus_early_string("\nV1="); cepheus_early_hex(_l1e);
+ 		if (_l1e & 1ULL) {
+ 			uint64_t _l2va = (_l1e & _am) - _pb + _vb;
+-			uint64_t _l2e = ((const uint64_t *)_l2va)[(_pvh >> 25) & 0x7ffULL];
++			uint64_t _l2e = CEPHEUS_RD64((const uint64_t *)_l2va + ((_pvh >> 25) & 0x7ffULL));
+ 			cepheus_early_string(" V2="); cepheus_early_hex(_l2e);
+ 			if (_l2e & 1ULL) {
+ 				uint64_t _l3va = (_l2e & _am) - _pb + _vb;
+-				uint64_t _l3e = ((const uint64_t *)_l3va)[(_pvh >> 14) & 0x7ffULL];
++				uint64_t _l3e = CEPHEUS_RD64((const uint64_t *)_l3va + ((_pvh >> 14) & 0x7ffULL));
+ 				cepheus_early_string("\nV3="); cepheus_early_hex(_l3e);
+ 				cepheus_early_string(" VPA=");
+ 				cepheus_early_hex((_l3e & _am) | (_pvh & 0x3fffULL));
+@@ -662,12 +673,12 @@
+ 				/* raw words around fp/lr/sp/pc to confirm layout */
+ 				for (unsigned _wi = 0xe0; _wi <= 0x110; _wi += 8) {
+ 					cepheus_early_string("\n0243 S+"); cepheus_early_hex_digits(_wi, 4);
+-					cepheus_early_string("="); cepheus_early_hex(_st[_wi / 8]);
++					cepheus_early_string("="); cepheus_early_hex(CEPHEUS_RD64(_st + _wi / 8));
+ 				}
+-				uint64_t _fp = _st[0xf0 / 8];
++				uint64_t _fp = CEPHEUS_RD64(_st + 0xf0 / 8);
+ 				if (!(_fp >= 0xfffffe0008b00000ULL &&
+ 				      _fp < 0xfffffe0009000000ULL && !(_fp & 7u)))
+-					_fp = _st[0xe8 / 8];
++					_fp = CEPHEUS_RD64(_st + 0xe8 / 8);
+ 				cepheus_early_string("\n0243 FP="); cepheus_early_hex(_fp);
+ 				uint64_t _f = _fp;
+ 				cepheus_early_string("\n0243 STACK:");
+@@ -676,8 +687,8 @@
+ 					    (_f & 7u)) {
+ 						break;
+ 					}
+-					uint64_t _rlr = *(const volatile uint64_t *)(_f + 8);
+-					uint64_t _nf = *(const volatile uint64_t *)(_f);
++					uint64_t _rlr = CEPHEUS_RD64((const uint64_t *)(_f + 8));
++					uint64_t _nf = CEPHEUS_RD64((const uint64_t *)(_f));
+ 					cepheus_early_string("\n0243 BT"); cepheus_early_dec(_bi);
+ 					cepheus_early_string("="); cepheus_early_hex(_rlr);
+ 					cepheus_early_string(" F="); cepheus_early_hex(_f);
