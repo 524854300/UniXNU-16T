@@ -1,7 +1,7 @@
 diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
 --- a/bsd/kern/bsd_init.c
 +++ b/bsd/kern/bsd_init.c
-@@ -1165,6 +1165,21 @@
+@@ -1238,6 +1238,21 @@
  	return IOSetRecoveryBoot(mode, volume_uuid, reboot);
  }
  
@@ -23,7 +23,7 @@ diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
  void
  bsd_utaskbootstrap(void)
  {
-@@ -1197,6 +1212,10 @@
+@@ -1274,6 +1289,10 @@
  	ut = (struct uthread *)get_bsdthread_info(thread);
  	ut->uu_sigmask = 0;
  	act_set_astbsd(thread);
@@ -31,6 +31,6 @@ diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
 +	d276_hex("0276 pid1 state", (uint64_t)thread->state);
 +	d276_hex("0276 pid1 task", (uint64_t)(uintptr_t)get_threadtask(thread));
 +	d276_hex("0276 pid1 proc", (uint64_t)(uintptr_t)initproc);
+ 	kernel_debug_string_early("0270 after act_set_astbsd");
  
  	ipc_task_enable(get_threadtask(thread));
- 
