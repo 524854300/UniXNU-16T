@@ -1,0 +1,102 @@
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1133,16 +1133,19 @@
+ {
+ 	proc_t p = current_proc();
+ 
++	kernel_debug_string_early("0269 bsdinit_task enter");
+ 	process_name("init", p);
+ 
+ 	/* Set up exception-to-signal reflection */
+ 	ux_handler_setup();
++	kernel_debug_string_early("0269 ux_handler_setup done");
+ 
+ #if CONFIG_MACF
+ 	mac_cred_label_associate_user(proc_ucred(p));
+ #endif
+ 
+ 	vm_init_before_launchd();
++	kernel_debug_string_early("0269 vm_init_before_launchd done");
+ 
+ #if CONFIG_XNUPOST
+ 	int result = bsd_list_tests();
+@@ -1154,7 +1157,9 @@
+ 
+ 	bsd_init_kprintf("bsd_do_post - done");
+ 
++	kernel_debug_string_early("0269 before load_init_program");
+ 	load_init_program(p);
++	kernel_debug_string_early("0269 after load_init_program");
+ 	lock_trace = 1;
+ }
+ 
+diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -6748,6 +6748,22 @@
+  *		word width of the kernel. Once the self-exec completes, the
+  *		initproc might be different.
+  */
++extern void kernel_debug_string_early(const char *message);
++static void
++d269_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ static int
+ load_init_program_at_path(proc_t p, user_addr_t scratch_addr, const char* path)
+ {
+@@ -6828,7 +6844,11 @@
+ 	 */
+ 	set_security_token(p);
+ 
+-	return execve(p, &init_exec_args, retval);
++	kernel_debug_string_early("0269 before execve:");
++	kernel_debug_string_early(path);
++	error = execve(p, &init_exec_args, retval);
++	d269_hex("0269 execve ret", (uint64_t)(int64_t)error);
++	return error;
+ }
+ 
+ static const char * init_programs[] = {
+@@ -6879,6 +6899,7 @@
+ 	mach_vm_offset_t scratch_addr = 0;
+ 	mach_vm_size_t map_page_size = vm_map_page_size(map);
+ 
++	kernel_debug_string_early("0269 load_init_program enter");
+ 	(void) mach_vm_allocate_kernel(map, &scratch_addr, map_page_size, VM_FLAGS_ANYWHERE, VM_KERN_MEMORY_NONE);
+ #if CONFIG_MEMORYSTATUS
+ 	(void) memorystatus_init_at_boot_snapshot();
+@@ -6918,13 +6939,19 @@
+ 	error = ENOENT;
+ 	for (i = 0; i < sizeof(init_programs) / sizeof(init_programs[0]); i++) {
+ 		printf("load_init_program: attempting to load %s\n", init_programs[i]);
++		d269_hex("0269 trying idx", (uint64_t)i);
++		kernel_debug_string_early(init_programs[i]);
+ 		error = load_init_program_at_path(p, (user_addr_t)scratch_addr, init_programs[i]);
+ 		if (!error) {
++			kernel_debug_string_early("0269 load_init_program OK");
+ 			return;
+ 		} else if (error != ENOENT) {
+ 			printf("load_init_program: failed loading %s: errno %d\n", init_programs[i], error);
+-		}
+-	}
++			d269_hex("0269 at_path errno", (uint64_t)error);
++		}
++	}
++	kernel_debug_string_early("0269 all init_programs failed");
++	d269_hex("0269 final errno", (uint64_t)error);
+ 
+ 	panic("Process 1 exec of %s failed, errno %d", ((i == 0) ? "<null>" : init_programs[i - 1]), error);
+ }

@@ -795,6 +795,15 @@ jobs:
         #       covers only the first ~7.25 MiB; guard every fb store with
         #       AT S1E1W / PAR_EL1.F so unmapped rows are skipped/wrapped and
         #       the original panic text is fully visible.
+        # 0269: 0268 two photos 10 min apart (07:59 / 08:09) are byte-identical
+        #       => silent hang, no panic. Kernel bootstrap thread's last marker
+        #       "0253 before vm_pageout" is actually NORMAL (it becomes the
+        #       pageout daemon); launchd is exec'd on pid1's bsdinit_task()
+        #       thread which had ZERO anchors. 0269 adds kernel_debug_string_early
+        #       (physical-direct-write, 0268-guarded) anchors along
+        #       bsdinit_task -> load_init_program -> load_init_program_at_path ->
+        #       execve("/sbin/launchd"), plus errno hex on failure, to pinpoint
+        #       where the silent hang occurs. Pure diag; revert by removing 0269.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -974,7 +983,8 @@ jobs:
             0263-16t-mountroot-errno-locator \
             0264-16t-vfs-mountroot-errno-locator \
             0265-16t-root-block-magic-dump \
-            0268-16t-guard-fb-stores-at-probe
+            0268-16t-guard-fb-stores-at-probe \
+            0269-16t-launchd-exec-anchor
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
