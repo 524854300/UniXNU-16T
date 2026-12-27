@@ -894,6 +894,11 @@ jobs:
         #       iothreads) from BASEPRI_VM(91) to 15 (< pid1 default 31) in
         #       osfmk/vm/vm_pageout.c, so pid1 is strictly preferred by
         #       thread_select on the single online CPU0. Revert by removing 0281.
+        # 0282: 0281b photo showed inv cont=_vm_object_reaper_thread with new pri=91
+        #       (rtq=0): other VM kernel threads still used BASEPRI_VM(91) and
+        #       starved pid1. Lower the BASEPRI_VM constant itself once (91 -> 15)
+        #       in osfmk/kern/sched.h so ALL VM-family threads (vm_object_reaper,
+        #       vm_compressor, etc.) fall below pid1 default 31. Revert by removing 0282.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1084,7 +1089,8 @@ jobs:
             0276-16t-pid1-thread-anchor \
             0277-16t-guard-panic-raw-reads \
             0278-16t-pid1-sched-diag \
-            0281-16t-lower-vm-pageout-priority
+            0281-16t-lower-vm-pageout-priority \
+            0282-16t-lower-basepri-vm
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

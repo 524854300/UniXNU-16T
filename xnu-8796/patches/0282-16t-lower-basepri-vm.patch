@@ -1,0 +1,11 @@
+--- a/osfmk/kern/sched.h
++++ b/osfmk/kern/sched.h
+@@ -146,7 +146,7 @@
+ #define MAXPRI_KERNEL           (BASEPRI_REALTIME - 1)                          /* 95 */
+ #define BASEPRI_PREEMPT_HIGH    (BASEPRI_PREEMPT + 1)                           /* 93 */
+ #define BASEPRI_PREEMPT         (MAXPRI_KERNEL - 3)                             /* 92 */
+-#define BASEPRI_VM              (BASEPRI_PREEMPT - 1)                           /* 91 */
++#define BASEPRI_VM              (15)                                            /* 15 (0282: below pid1 default 31) */
+ 
+ #define BASEPRI_KERNEL          (MINPRI_KERNEL + 1)                             /* 81 */
+ #define MINPRI_KERNEL           (MAXPRI_KERNEL - (NRQS_MAX / 8) + 1)            /* 80 */
