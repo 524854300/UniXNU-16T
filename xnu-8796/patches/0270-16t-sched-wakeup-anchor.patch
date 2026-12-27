@@ -1,0 +1,136 @@
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -124,6 +124,21 @@
+ 
+ /* 0255: reuse 0252 physical-direct-write stage channel */
+ extern void kernel_debug_string_early(const char *message);
++extern void kernel_debug_string_early(const char *message);
++static void
++d270_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
+ static void
+ d263_hex(const char *tag, uint64_t v)
+ {
+@@ -1229,11 +1244,15 @@
+ 	thread_t thread;
+ 	struct uthread *ut;
+ 
++	kernel_debug_string_early("0270 bsd_utaskbootstrap enter");
++
+ 	/*
+ 	 * Clone the bootstrap process from the kernel process, without
+ 	 * inheriting either task characteristics or memory from the kernel;
+ 	 */
+ 	thread = cloneproc(TASK_NULL, NULL, kernproc, CLONEPROC_FLAGS_MEMSTAT_INTERNAL);
++	kernel_debug_string_early("0270 after cloneproc");
++	d270_hex("0270 thread", (uintptr_t)thread);
+ 
+ 	/* Hold the reference as it will be dropped during shutdown */
+ 	initproc = proc_find(1);
+@@ -1255,10 +1274,13 @@
+ 	ut = (struct uthread *)get_bsdthread_info(thread);
+ 	ut->uu_sigmask = 0;
+ 	act_set_astbsd(thread);
++	kernel_debug_string_early("0270 after act_set_astbsd");
+ 
+ 	ipc_task_enable(get_threadtask(thread));
++	kernel_debug_string_early("0270 after ipc_task_enable");
+ 
+ 	task_clear_return_wait(get_threadtask(thread), TCRW_CLEAR_ALL_WAIT);
++	kernel_debug_string_early("0270 bsd_utaskbootstrap done");
+ }
+ 
+ static void
+diff --git a/osfmk/vm/vm_pageout.c b/osfmk/vm/vm_pageout.c
+--- a/osfmk/vm/vm_pageout.c
++++ b/osfmk/vm/vm_pageout.c
+@@ -5080,6 +5080,22 @@
+ STARTUP(EARLY_BOOT, STARTUP_RANK_MIDDLE, vm_pageout_create_gc_thread);
+ 
+ void
++extern void kernel_debug_string_early(const char *message);
++static void
++d270_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ vm_pageout(void)
+ {
+ 	thread_t        self = current_thread();
+@@ -5087,10 +5103,14 @@
+ 	kern_return_t   result;
+ 	spl_t           s;
+ 
++	kernel_debug_string_early("0270 vm_pageout enter");
++	d270_hex("0270 self", (uintptr_t)self);
++
+ 	/*
+ 	 * Set thread privileges.
+ 	 */
+ 	s = splsched();
++	kernel_debug_string_early("0270 vm_pageout after splsched");
+ 
+ #if CONFIG_VPS_DYNAMIC_PRIO
+ 
+diff --git a/osfmk/kern/ast.c b/osfmk/kern/ast.c
+--- a/osfmk/kern/ast.c
++++ b/osfmk/kern/ast.c
+@@ -153,6 +153,22 @@
+  * Called with interrupts disabled, returns with interrupts enabled
+  * May call continuation instead of returning
+  */
++extern void kernel_debug_string_early(const char *message);
++static void
++d270_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ void
+ ast_taken_user(void)
+ {
+@@ -160,6 +176,13 @@
+ 
+ 	thread_t thread = current_thread();
+ 	task_t   task   = get_threadtask(thread);
++	{
++		static uint64_t d270_au_n = 0;
++		if (++d270_au_n <= 8 || (d270_au_n & 0x3f) == 0) {
++			d270_hex("0270 ast_user N", d270_au_n);
++			d270_hex("0270 ast_user th", (uintptr_t)thread);
++		}
++	}
+ 
+ 	/* We are about to return to userspace, there must not be a pending wait */
+ 	assert(waitq_wait_possible(thread));

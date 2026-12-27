@@ -804,6 +804,20 @@ jobs:
         #       bsdinit_task -> load_init_program -> load_init_program_at_path ->
         #       execve("/sbin/launchd"), plus errno hex on failure, to pinpoint
         #       where the silent hang occurs. Pure diag; revert by removing 0269.
+        # 0270: 0269 photo shows ZERO 0269 anchors although the exact strings
+        #       are in the flashed cust-payload.img and _bsdinit_task entry's
+        #       2nd instruction calls kernel_debug_string_early("0269 bsdinit_task
+        #       enter"), and now0 advanced (fresh boot). Early console is
+        #       relocated to physmap high VA (TTBR1 global), so screen writes
+        #       are NOT swallowed; 0247 N=0x200 frozen too => the whole system
+        #       is silent and pid1's bsdinit_task thread never ran. 0253 before
+        #       vm_pageout is the last KB# marker, so bsd_init() finished and
+        #       pid1 was created, but the handoff to pid1 / scheduler never
+        #       completed. 0270 anchors bsd_utaskbootstrap (cloneproc /
+        #       act_set_astbsd / ipc_task_enable / task_clear_return_wait),
+        #       vm_pageout entry, and ast_taken_user (first user return) to
+        #       distinguish 'pid1 never scheduled' vs 'vm_pageout stall'.
+        #       Pure diag; revert by removing 0270.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -984,7 +998,8 @@ jobs:
             0264-16t-vfs-mountroot-errno-locator \
             0265-16t-root-block-magic-dump \
             0268-16t-guard-fb-stores-at-probe \
-            0269-16t-launchd-exec-anchor
+            0269-16t-launchd-exec-anchor \
+            0270-16t-sched-wakeup-anchor
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
