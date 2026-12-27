@@ -828,6 +828,17 @@ jobs:
         #       after free_reserve, before/after external_iothread, and before
         #       vm_pageout_continue to pinpoint the exact stall point.
         #       Pure diag; revert by removing 0271.
+        # 0272: 0271 photo shows ALL 5 anchors printed (after splx / after
+        #       free_reserve / before+after external_iothread / before
+        #       vm_pageout_continue), yet STILL no 0270 ast_user / 0269
+        #       bsdinit_task enter and 0247 N=0x200 frozen => main thread
+        #       reaches vm_pageout_continue() and must block via thread_block().
+        #       0272 anchors vm_pageout_continue (enter / before+after scan /
+        #       before+after assert_wait / before thread_block) and sched_prim.c
+        #       thread_block_reason (tbr self + thread_select new_thread, limited
+        #       to first 16) to distinguish scan stall / thread_select stall /
+        #       wrong thread selected / thread_invoke context-switch stall.
+        #       Pure diag; revert by removing 0272.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1010,7 +1021,8 @@ jobs:
             0268-16t-guard-fb-stores-at-probe \
             0269-16t-launchd-exec-anchor \
             0270-16t-sched-wakeup-anchor \
-            0271-16t-vm-pageout-inner-anchor
+            0271-16t-vm-pageout-inner-anchor \
+            0272-16t-sched-switch-anchor
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
