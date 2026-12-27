@@ -1,0 +1,58 @@
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1238,6 +1238,9 @@
+ 	return IOSetRecoveryBoot(mode, volume_uuid, reboot);
+ }
+ 
++/* 0278: export pid1 (initproc) thread pointer to the scheduler diag */
++uint64_t g_0278_pid1_thread = 0;
++
+ static void
+ d276_hex(const char *tag, uint64_t v)
+ {
+@@ -1268,6 +1271,7 @@
+ 	thread = cloneproc(TASK_NULL, NULL, kernproc, CLONEPROC_FLAGS_MEMSTAT_INTERNAL);
+ 	kernel_debug_string_early("0270 after cloneproc");
+ 	d270_hex("0270 thread", (uintptr_t)thread);
++	g_0278_pid1_thread = (uint64_t)(uintptr_t)thread;
+ 
+ 	/* Hold the reference as it will be dropped during shutdown */
+ 	initproc = proc_find(1);
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3795,6 +3795,7 @@
+  */
+ extern void kernel_debug_string_early(const char *message);
+ extern void vm_pageout_continue(void);
++extern uint64_t g_0278_pid1_thread;
+ static void
+ d272_hex(const char *tag, uint64_t v)
+ {
+@@ -3873,6 +3874,25 @@
+ 			d272_hex("0275 inv next", (uint64_t)(uintptr_t)new_thread);
+ 			d272_hex("0275 inv cont", (uint64_t)(uintptr_t)new_thread->continuation);
+ 			d272_hex("0275 inv task", (uint64_t)(uintptr_t)get_threadtask(new_thread));
++			{
++				processor_set_t d278_pset = processor->processor_set;
++				d272_hex("0278 cpu id", (uint64_t)processor->cpu_id);
++				d272_hex("0278 cpu st", (uint64_t)processor->state);
++				d272_hex("0278 cpu rec", (uint64_t)processor->is_recommended);
++				d272_hex("0278 runq", (uint64_t)d278_pset->pset_runq.count);
++				d272_hex("0278 rtq", (uint64_t)rt_runq_count(d278_pset));
++				d272_hex("0278 new st", (uint64_t)new_thread->state);
++				d272_hex("0278 new pri", (uint64_t)new_thread->sched_pri);
++				d272_hex("0278 new bound", (uint64_t)(uintptr_t)new_thread->bound_processor);
++				d272_hex("0278 pid1", g_0278_pid1_thread);
++				if (g_0278_pid1_thread != 0ULL) {
++					thread_t d278_p1 = (thread_t)(uintptr_t)g_0278_pid1_thread;
++					d272_hex("0278 p1 st", (uint64_t)d278_p1->state);
++					d272_hex("0278 p1 pri", (uint64_t)d278_p1->sched_pri);
++					d272_hex("0278 p1 bound", (uint64_t)(uintptr_t)d278_p1->bound_processor);
++					d272_hex("0278 p1 cont", (uint64_t)(uintptr_t)d278_p1->continuation);
++				}
++			}
+ 		}
+ 	} while (!thread_invoke(self, new_thread, reason));
+ 	if (continuation == (thread_continue_t)vm_pageout_continue) {

@@ -879,6 +879,13 @@ jobs:
         #       dump blocks have no mapped VA and raise a secondary Data Abort
         #       that masks the original panic. Guard every raw read with
         #       cepheus_early_va_ok() (0268 AT S1E1W + PAR_EL1.F). Pure diag.
+        # 0278: 0277 first clean no-panic boot, yet scheduler keeps selecting
+        #       vm_pageout_iothread_external, never pid1. Export pid1 thread
+        #       pointer from bsd_utaskbootstrap()/cloneproc() and, at the exact
+        #       vm_pageout_continue first-block point, print boot CPU id/state/
+        #       recommended + pset_runq/rtq counts + selected thread state/pri/
+        #       bound_processor + pid1 thread state/pri/bound/continuation to
+        #       pin down why pid1 is never selected. Pure diag; revert by removing 0278.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1067,7 +1074,8 @@ jobs:
             0274-16t-disable-physical-fb-blocks \
             0275-16t-invoke-next-identity \
             0276-16t-pid1-thread-anchor \
-            0277-16t-guard-panic-raw-reads
+            0277-16t-guard-panic-raw-reads \
+            0278-16t-pid1-sched-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
