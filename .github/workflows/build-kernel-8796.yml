@@ -839,6 +839,15 @@ jobs:
         #       to first 16) to distinguish scan stall / thread_select stall /
         #       wrong thread selected / thread_invoke context-switch stall.
         #       Pure diag; revert by removing 0272.
+        # 0273: 0272 photo shows ALL vm_pageout_continue anchors through
+        #       "0272 before thread_block" (KB#afe), but NO 0272 tbr self /
+        #       sel new because those were rate-limited to first 16 calls and
+        #       thread_block_reason is hit far more than 16x during early boot.
+        #       0273 adds continuation==vm_pageout_continue-filtered (unlimited,
+        #       no flood) anchors in thread_block_reason: tbr vpc enter / vpc
+        #       self / vpc new (thread_select result) / vpc invoked, to reveal
+        #       which thread the scheduler picks when VM_pageout main thread
+        #       first blocks. Pure diag; revert by removing 0273.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1022,7 +1031,8 @@ jobs:
             0269-16t-launchd-exec-anchor \
             0270-16t-sched-wakeup-anchor \
             0271-16t-vm-pageout-inner-anchor \
-            0272-16t-sched-switch-anchor
+            0272-16t-sched-switch-anchor \
+            0273-16t-vpc-block-select-anchor
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

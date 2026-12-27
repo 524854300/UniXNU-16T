@@ -1,0 +1,36 @@
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3794,6 +3794,7 @@
+  *	on a new kernel stack.
+  */
+ extern void kernel_debug_string_early(const char *message);
++extern void vm_pageout_continue(void);
+ static void
+ d272_hex(const char *tag, uint64_t v)
+ {
+@@ -3826,6 +3827,10 @@
+ 		if (++d272_tbr_n <= 16) {
+ 			d272_hex("0272 tbr self", (uint64_t)(uintptr_t)self);
+ 		}
++	}
++	if (continuation == (thread_continue_t)vm_pageout_continue) {
++		kernel_debug_string_early("0273 tbr vpc enter");
++		d272_hex("0273 vpc self", (uint64_t)(uintptr_t)self);
+ 	}
+ 
+ 	processor = current_processor();
+@@ -3863,7 +3868,13 @@
+ 				d272_hex("0272 sel new", (uint64_t)(uintptr_t)new_thread);
+ 			}
+ 		}
++		if (continuation == (thread_continue_t)vm_pageout_continue) {
++			d272_hex("0273 vpc new", (uint64_t)(uintptr_t)new_thread);
++		}
+ 	} while (!thread_invoke(self, new_thread, reason));
++	if (continuation == (thread_continue_t)vm_pageout_continue) {
++		kernel_debug_string_early("0273 vpc invoked");
++	}
+ 
+ 	splx(s);
+ 
