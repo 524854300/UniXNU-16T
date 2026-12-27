@@ -892,6 +892,12 @@ jobs:
         #       Boost pid1 to realtime 100 (>91) at end of bsd_utaskbootstrap()
         #       so it can be dispatched on CPU0 and enter bsdinit_task/launchd.
         #       execve resets user priority; revert by removing 0279.
+        # 0280: 0279 photo showed p1 pri=0x3f=63 (clamped from 100 by
+        #       sched_set_kernel_thread_priority's min(pri, max_priority=63)),
+        #       still < the 91 vm_pageout thread that keeps getting selected.
+        #       Unclamp pid1's max_priority/req_base_pri/base_pri to 100 and
+        #       re-apply thread_kern_set_pri(100) in thread_block_reason() so
+        #       thread_select can finally dispatch pid1. Revert by removing 0280.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1082,7 +1088,8 @@ jobs:
             0276-16t-pid1-thread-anchor \
             0277-16t-guard-panic-raw-reads \
             0278-16t-pid1-sched-diag \
-            0279-16t-pid1-realtime-boost
+            0279-16t-pid1-realtime-boost \
+            0280-16t-pid1-maxpri-unclamp
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
