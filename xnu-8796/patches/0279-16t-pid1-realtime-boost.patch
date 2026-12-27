@@ -1,0 +1,26 @@
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1240,6 +1240,7 @@
+ 
+ /* 0278: export pid1 (initproc) thread pointer to the scheduler diag */
+ uint64_t g_0278_pid1_thread = 0;
++extern void thread_kern_set_pri(thread_t, integer_t);
+ 
+ static void
+ d276_hex(const char *tag, uint64_t v)
+@@ -1302,6 +1303,14 @@
+ 	kernel_debug_string_early("0270 after ipc_task_enable");
+ 
+ 	task_clear_return_wait(get_threadtask(thread), TCRW_CLEAR_ALL_WAIT);
++	/* 0279: pid1 is TH_RUN/pri=31 (BASEPRI_DEFAULT) but starved by 4
++	 * realtime vm_pageout_iothread_external threads (sched_pri=91, rtq=4).
++	 * thread_select always prefers rt_runq over the normal runq, so pid1
++	 * never gets CPU0. Boost pid1 to realtime 100 (>91) so it can be
++	 * dispatched, enter bsdinit_task -> load_init_program -> launchd.
++	 * execve resets user process priority back to default. */
++	thread_kern_set_pri(thread, 100);
++	kernel_debug_string_early("0279 pid1 boosted rt100");
+ 	kernel_debug_string_early("0270 bsd_utaskbootstrap done");
+ }
+ 

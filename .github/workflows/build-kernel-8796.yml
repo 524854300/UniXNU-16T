@@ -886,6 +886,12 @@ jobs:
         #       recommended + pset_runq/rtq counts + selected thread state/pri/
         #       bound_processor + pid1 thread state/pri/bound/continuation to
         #       pin down why pid1 is never selected. Pure diag; revert by removing 0278.
+        # 0279: 0278 photo proved pid1 IS created (TH_RUN, unbound, pri=31) but
+        #       starved by 4 realtime vm_pageout_iothread_external threads (pri=91,
+        #       rtq=4): thread_select always prefers rt_runq over normal runq.
+        #       Boost pid1 to realtime 100 (>91) at end of bsd_utaskbootstrap()
+        #       so it can be dispatched on CPU0 and enter bsdinit_task/launchd.
+        #       execve resets user priority; revert by removing 0279.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1075,7 +1081,8 @@ jobs:
             0275-16t-invoke-next-identity \
             0276-16t-pid1-thread-anchor \
             0277-16t-guard-panic-raw-reads \
-            0278-16t-pid1-sched-diag
+            0278-16t-pid1-sched-diag \
+            0279-16t-pid1-realtime-boost
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
