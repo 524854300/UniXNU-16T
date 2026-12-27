@@ -56,10 +56,10 @@ diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
 diff --git a/osfmk/vm/vm_pageout.c b/osfmk/vm/vm_pageout.c
 --- a/osfmk/vm/vm_pageout.c
 +++ b/osfmk/vm/vm_pageout.c
-@@ -5080,6 +5080,22 @@
+@@ -5079,6 +5079,22 @@
+ }
  STARTUP(EARLY_BOOT, STARTUP_RANK_MIDDLE, vm_pageout_create_gc_thread);
  
- void
 +extern void kernel_debug_string_early(const char *message);
 +static void
 +d270_hex(const char *tag, uint64_t v)
@@ -76,9 +76,9 @@ diff --git a/osfmk/vm/vm_pageout.c b/osfmk/vm/vm_pageout.c
 +	kernel_debug_string_early(buf);
 +}
 +
+ void
  vm_pageout(void)
  {
- 	thread_t        self = current_thread();
 @@ -5087,10 +5103,14 @@
  	kern_return_t   result;
  	spl_t           s;
