@@ -865,6 +865,12 @@ jobs:
         #       anchors in thread_invoke() printing the next thread's pointer,
         #       continuation, and task, to tell pid1/bsdinit_task from an idle
         #       or unrelated kernel thread. Pure diag; revert by removing 0275.
+        # 0276: 0275 photo shows inv next=fffffe26f3881820 (== 0273 vpc new)
+        #       and inv cont=_vm_pageout+0x440 (vm_pageout kernel thread, NOT
+        #       pid1/bsdinit_task), still no 0269 bsdinit_task enter. 0276 prints
+        #       the pid1 thread pointer/state/task/proc from bsd_utaskbootstrap()
+        #       cloneproc() to compare against vpc new and tell whether pid1 was
+        #       ever created/runnable. Pure diag; revert by removing 0276.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1051,7 +1057,8 @@ jobs:
             0272-16t-sched-switch-anchor \
             0273-16t-vpc-block-select-anchor \
             0274-16t-disable-physical-fb-blocks \
-            0275-16t-invoke-next-identity
+            0275-16t-invoke-next-identity \
+            0276-16t-pid1-thread-anchor
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
