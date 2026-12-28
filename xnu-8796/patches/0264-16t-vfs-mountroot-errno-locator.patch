@@ -40,15 +40,17 @@
  		mp = vfs_rootmountalloc_internal(vfsp, "root_device");
  		mp->mnt_devvp = rootvp;
  #if defined(ARM64_BOARD_CONFIG_CEPHEUS)
-@@ -1275,6 +1294,7 @@
+@@ -1275,6 +1294,9 @@
  		} else {
  			error = VFS_MOUNT(mp, rootvp, 0, ctx);
  		}
 +	d264_hex("0264 fs err", (uint64_t)(unsigned int)error);
++	extern int cepheus_ufs_diag_quiet;
++	if (!error) cepheus_ufs_diag_quiet = 1; /* 0291: silence UFS after root mount */
  
  		if (!error) {
  			if (bdevvp_rootvp != rootvp) {
-@@ -1407,6 +1427,7 @@
+@@ -1407,6 +1429,7 @@
  		}
  	}
  	KDBG_RELEASE(DBG_MOUNTROOT | DBG_FUNC_END, error ? error : ENODEV, 4);

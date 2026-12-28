@@ -1,6 +1,6 @@
 --- a/bsd/dev/cepheus_ufs.c
 +++ b/bsd/dev/cepheus_ufs.c
-@@ -40,6 +40,21 @@
+@@ -40,6 +40,22 @@
  #include <libkern/libkern.h>
  #include <machine/atomic.h>
  extern void kernel_debug_string_early(const char *message);
@@ -16,34 +16,35 @@
 +		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
 +	}
 +	buf[i] = '\0';
-+	kernel_debug_string_early(buf); /* 0290: init-phase diag (!su.ready) */
++	kernel_debug_string_early(buf); /* 0291: init-phase diag (!cepheus_ufs_diag_quiet) */
 +}
 +
++int cepheus_ufs_diag_quiet = 0; /* 0291: 0=diag on until root mount */
  
  extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
  /* osfmk/arm/machine_routines.h, not exported to the BSD layer */
-@@ -206,9 +221,13 @@
+@@ -206,9 +222,13 @@
  	__builtin_arm_dsb(0xf);
  
  	ufs_wr(REG_UTRLDBR, 1);
-+	/* 0290: gated by !su.ready */
-+	if (!su.ready) d261_hex("0261 dbr0", ufs_rd(REG_UTRLDBR));
-+	if (!su.ready) d261_hex("0261 now0", mach_absolute_time());
++	/* 0291: gated by !cepheus_ufs_diag_quiet */
++	if (!cepheus_ufs_diag_quiet) d261_hex("0261 dbr0", ufs_rd(REG_UTRLDBR));
++	if (!cepheus_ufs_diag_quiet) d261_hex("0261 now0", mach_absolute_time());
  	uint64_t deadline;
  	nanoseconds_to_absolutetime(CMD_TIMEOUT_NS, &deadline);
  	deadline += mach_absolute_time();
-+	if (!su.ready) d261_hex("0261 deadline", deadline);
++	if (!cepheus_ufs_diag_quiet) d261_hex("0261 deadline", deadline);
  	bool sleepable = su.wait && su.ready && ml_get_interrupts_enabled() &&
  	    !ml_at_interrupt_context() && get_preemption_level() == 0;
  	uint64_t spin_until = 0, sleep_interval = 0;
-@@ -217,9 +236,19 @@
+@@ -217,9 +237,19 @@
  		spin_until += mach_absolute_time();
  		nanoseconds_to_absolutetime(CMD_SLEEP_NS, &sleep_interval);
  	}
 +	unsigned int d261_iter = 0;
  	while (ufs_rd(REG_UTRLDBR) & 1) {
  		uint64_t now = mach_absolute_time();
-+		if (!su.ready && (d261_iter == 0 || d261_iter == 0x100000u ||
++		if (!cepheus_ufs_diag_quiet && (d261_iter == 0 || d261_iter == 0x100000u ||
 +		    d261_iter == 0x200000u || d261_iter == 0x400000u)) {
 +			d261_hex("0261 now", now);
 +			d261_hex("0261 dbr", ufs_rd(REG_UTRLDBR));

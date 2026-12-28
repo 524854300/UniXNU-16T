@@ -977,6 +977,16 @@ jobs:
         #       (TUR + GPT READs) get marks+delay, post-mount normal I/O stays silent
         #       (su.ready=true set at end of cepheus_ufs_init). Equal-line edits (58
         #       lines unchanged) to avoid 0286 no-op trap. Keeps 0261 TIMEOUT.
+        # 0291: 0290 photo (12:00 & 12:22, 22 min apart) both froze at KB#85 =
+        #       0264 bdevvp ok -> stuck in 0265 buf_meta_bread(rootvp,0,4096) reading
+        #       the UFS superblock: that command runs AFTER su.ready=true, so 0290's
+        #       !su.ready gate silenced it (no marks, no framebuffer-write delay) and
+        #       it hit the same early-boot doorbell timing window. 0291 replaces gate
+        #       with a global int cepheus_ufs_diag_quiet (0=diag on) defined in 0261
+        #       (cepheus_ufs.c), set to 1 in 0264 (vfs_subr.c) only after VFS_MOUNT
+        #       succeeds (0264 fs err=0). So ALL root-mount init commands (TUR, GPT
+        #       READs, 0265 superblock bread, VFS_MOUNT) get marks+delay and pass,
+        #       while post-mount normal I/O stays silent. Keeps 0261 TIMEOUT.
         if: always()
         run: |
           LOG=dxb/build.log
