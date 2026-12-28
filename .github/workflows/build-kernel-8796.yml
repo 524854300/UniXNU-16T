@@ -947,6 +947,15 @@ jobs:
         #       cepheus_early_reset_cursor_to(20u + (seq % 40u)) directly, and
         #       remove the ineffective 0286 patch. Gate now verifies 0252 applies
         #       (which carries the 40-row widening) + binary disasm check.
+        # 0288: 0287 photo = 40-row KB# ring WORKS (disasm confirms 20+(seq%40),
+        #       mov w9,#0x28; msub; add #0x14), NO panic, and DECISIVE breakthrough:
+        #       0264 fs err=0000000000000000 (VFS_MOUNT root OK), 0255 after
+        #       vfs_mountroot, 0276 pid1 thread created, UFS 0261 active I/O.
+        #       But high-freq 0261 UFS marks (4 lines per command, dozens per
+        #       mount) still occupy >half of the 40-row window and flush 0269
+        #       bsdinit_task / pb 0283 / execve milestones. Silence 0261's
+        #       d261_hex body to no-op ((void)buf) + silence direct marks, keep
+        #       0261 TIMEOUT exception only. Pure diag; no boot logic changed.
         if: always()
         run: |
           LOG=dxb/build.log

@@ -16,7 +16,7 @@
 +		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
 +	}
 +	buf[i] = '\0';
-+	kernel_debug_string_early(buf);
++	(void)buf; /* 0288: UFS high-freq marks silenced */
 +}
 +
  
@@ -26,7 +26,7 @@
  	__builtin_arm_dsb(0xf);
  
  	ufs_wr(REG_UTRLDBR, 1);
-+	kernel_debug_string_early("0261 after doorbell");
++	/* 0288: silenced */
 +	d261_hex("0261 dbr0", ufs_rd(REG_UTRLDBR));
 +	d261_hex("0261 now0", mach_absolute_time());
  	uint64_t deadline;
