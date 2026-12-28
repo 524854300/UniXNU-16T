@@ -1021,6 +1021,17 @@ jobs:
         #       sched_prim.c:thread_invoke (enter: self/cont(self->continuation)/
         #       p1cont/p1kstack/p1st, nostack on stack_alloc_try fail, switch before
         #       machine_switch_context), capped at 4 each -> no flood. Pure diag.
+        # 0296: 0295 photo = DECISIVE. pid1 DID enter thread_invoke (0295 inv enter),
+        #       DID reach machine_switch_context (0295 inv switch hit cap 4), p1st=TH_RUN,
+        #       p1kstack valid, p1cont=0 (normal NULL continuation on switch-in path),
+        #       and one 0295 inv nostack -> pid1 is ON CPU and repeatedly cycles
+        #       block/release-stack -> wake/realloc-stack, YET 0293 twtr enter and
+        #       0269 bsdinit_task enter NEVER fired -> pid1 never runs task_wait_to_return
+        #       / bsdinit_task body. 0296 adds pid1-only mark at thread_block_reason
+        #       entry (self == pid1): 0296 pid1 block + blk cont (arg continuation) +
+        #       blk lr (__builtin_return_address(0)) -> reveals the exact function pid1
+        #       reached after switch-in and the call site where it re-blocks, capped at
+        #       8 -> no flood. Pure diag; no boot logic changed.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1212,7 +1223,8 @@ jobs:
             0283-16t-asid-bitmap-phystokv \
             0292-16t-pid1-state-diag \
             0293-16t-pid1-returnwait-diag \
-            0295-16t-pid1-invoke-diag
+            0295-16t-pid1-invoke-diag \
+            0296-16t-pid1-block-lr-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

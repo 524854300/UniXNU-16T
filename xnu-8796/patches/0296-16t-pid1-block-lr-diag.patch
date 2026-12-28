@@ -1,0 +1,18 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3860,6 +3860,15 @@
+ 	processor_t     processor;
+ 	thread_t        new_thread;
+ 	spl_t           s;
++	/* 0296: pid1 block-caller diag (LR reveals where pid1 executes & re-blocks) */
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d296_blk_n = 0;
++		if (++d296_blk_n <= 8) {
++			kernel_debug_string_early("0296 pid1 block");
++			d295_hex("0296 blk cont", (uint64_t)(uintptr_t)continuation);
++			d295_hex("0296 blk lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++		}
++	}
+ 
+ 	s = splsched();
+ 
