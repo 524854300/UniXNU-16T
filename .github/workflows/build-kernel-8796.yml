@@ -907,6 +907,14 @@ jobs:
         #       unmapped. Convert asid_bitmap to phystokv() high VA once on the
         #       first real ASID allocation; same PA so bitmap_full state preserved.
         #       Revert by removing 0283.
+        # 0284: 0283 photo = NO panic (_alloc_asid Data Abort gone, 0283 conversion
+        #       confirmed in disasm), but the 0272/0273/0275/0278 high-frequency
+        #       scheduler diag (~20 lines per vm_pageout thread_block_reason call)
+        #       filled the entire 20-row KB# ring buffer, masking all later boot
+        #       milestones (pb 0283, launchd exec, root mount). Those 4 patches were
+        #       pure diagnostics whose job is complete; removed from patches/ root
+        #       (moved to _reverted/) and from this gate list so real boot progress
+        #       is visible. 0270/0271/0276/0269/0265/0263/0264 anchors stay.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1090,13 +1098,9 @@ jobs:
             0269-16t-launchd-exec-anchor \
             0270-16t-sched-wakeup-anchor \
             0271-16t-vm-pageout-inner-anchor \
-            0272-16t-sched-switch-anchor \
-            0273-16t-vpc-block-select-anchor \
             0274-16t-disable-physical-fb-blocks \
-            0275-16t-invoke-next-identity \
             0276-16t-pid1-thread-anchor \
             0277-16t-guard-panic-raw-reads \
-            0278-16t-pid1-sched-diag \
             0281-16t-lower-vm-pageout-priority \
             0282-16t-lower-basepri-vm \
             0283-16t-asid-bitmap-phystokv
