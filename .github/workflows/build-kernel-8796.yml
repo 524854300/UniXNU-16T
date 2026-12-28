@@ -915,6 +915,18 @@ jobs:
         #       pure diagnostics whose job is complete; removed from patches/ root
         #       (moved to _reverted/) and from this gate list so real boot progress
         #       is visible. 0270/0271/0276/0269/0265/0263/0264 anchors stay.
+        # 0285: 0284 photo = NO panic, boot advanced to 0270 bsd_utaskbootstrap done
+        #       / 0253 after_bsd_init, and 247 LR1=_thread_create_running_internal2
+        #       shows kernel actively creating threads (alive, not stalled). But 0247
+        #       cid-progress probe printed every 64 CID allocations with raw '\n' via
+        #       cepheus_early_string (bypassing 0252 fixed-row cursor), shifting the
+        #       20-row KB# ring and pushing 0269/pb 0283/root-mount milestones out of
+        #       the window. NOTE 0247 replaced 0111's per-CID "get_locked ok" mark,
+        #       so deleting 0247 would revive that per-CID flood. Instead 0247 was
+        #       rewritten into a SILENT replacement: keeps suppressing 0111's per-CID
+        #       mark but emits no periodic lines of its own. No functional boot logic
+        #       changed; all milestone anchors (0269/0270/0271/0276/0281/0282/0283/
+        #       0263/0264/0265) stay.
         if: always()
         run: |
           LOG=dxb/build.log
