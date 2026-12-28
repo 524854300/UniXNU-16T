@@ -1003,6 +1003,14 @@ jobs:
         #       0293 (task.c) adds pid1-only marks in task_clear_return_wait()
         #       (flags/rwf/task) and task_wait_to_return() (rwf/task/inh +
         #       to_user before thread_bootstrap_return), capped at 12 -> no flood.
+        # 0294: 0293 photo = 0293 kernel indeed (p1 cont=0x736d424 = _task_wait_to_return
+        #       in 0293 layout), but 40-row KB# ring was 100% flooded by 0292's pid1
+        #       scheduler snapshot (8 lines x 24 batches = 192 lines, pid1 blocks every
+        #       iteration so each snap fires), pushing ALL 0293 returnwait marks out of
+        #       the window. 0292's mission is complete (proved pid1 ON CPU, TH_RUN,
+        #       bound=0, pri 31->46 turnstile inheritance, cont=_task_wait_to_return).
+        #       Silence 0292 snap via `if (0 && ...)` equal-line edit (52 lines unchanged)
+        #       so the 40-row ring shows 0293 tcrw/twtr returnwait diag cleanly.
         if: always()
         run: |
           LOG=dxb/build.log

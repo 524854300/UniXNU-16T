@@ -33,7 +33,7 @@
 +			static uint64_t d292_shown = 0;
 +			if (g_0292_pid1_thread != 0ULL) {
 +				thread_t d292_p1 = (thread_t)(uintptr_t)g_0292_pid1_thread;
-+				if ((new_thread == d292_p1 || self == d292_p1 || d292_shown < 3)
++				if (0 && (new_thread == d292_p1 || self == d292_p1 || d292_shown < 3) /* 0294: silence snap */
 +				    && d292_shown < 24) {
 +					d292_shown++;
 +					kernel_debug_string_early("0292 pid1 snap");
