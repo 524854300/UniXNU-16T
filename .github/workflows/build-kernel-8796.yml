@@ -1011,6 +1011,16 @@ jobs:
         #       bound=0, pri 31->46 turnstile inheritance, cont=_task_wait_to_return).
         #       Silence 0292 snap via `if (0 && ...)` equal-line edit (52 lines unchanged)
         #       so the 40-row ring shows 0293 tcrw/twtr returnwait diag cleanly.
+        # 0295: 0294 photo = DECISIVE. 0293 tcrw DID fire (task_clear_return_wait(pid1_task,
+        #       flags=0x3=TCRW_CLEAR_ALL_WAIT, rwf=0x3=TRW_LRETURNWAIT|TRW_LRETURNWAITER)
+        #       -> returnwait clear chain is HEALTHY, refuting 0292's "TRW_LRETURNWAIT
+        #       never cleared" hypothesis), but ZERO 0293 twtr lines -> pid1 NEVER ran
+        #       task_wait_to_return() body as current_thread. New breakpoint: pid1 is
+        #       selected by thread_select (0292 new th=pid1) but never actually switched
+        #       onto CPU / never invokes continuation. 0295 adds pid1-only marks in
+        #       sched_prim.c:thread_invoke (enter: self/cont(self->continuation)/
+        #       p1cont/p1kstack/p1st, nostack on stack_alloc_try fail, switch before
+        #       machine_switch_context), capped at 4 each -> no flood. Pure diag.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1201,7 +1211,8 @@ jobs:
             0282-16t-lower-basepri-vm \
             0283-16t-asid-bitmap-phystokv \
             0292-16t-pid1-state-diag \
-            0293-16t-pid1-returnwait-diag
+            0293-16t-pid1-returnwait-diag \
+            0295-16t-pid1-invoke-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

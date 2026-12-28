@@ -1,0 +1,71 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -2933,6 +2933,24 @@
+  * "thread" is the new thread to context switch to
+  * (which may be the same thread in some cases)
+  */
++/* 0295: pid1-only thread_invoke diag */
++extern void kernel_debug_string_early(const char *message);
++extern uint64_t g_0292_pid1_thread;
++static void
++d295_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ static boolean_t
+ thread_invoke(
+ 	thread_t                        self,
+@@ -2984,6 +3002,18 @@
+ 	assert((thread->state & (TH_RUN | TH_WAIT | TH_UNINT | TH_TERMINATE | TH_TERMINATE2)) == TH_RUN);
+ 	assert(thread->bound_processor == PROCESSOR_NULL || thread->bound_processor == current_processor());
+ 	assert(thread->runq == PROCESSOR_NULL);
++		/* 0295: pid1 identity entering thread_invoke (holds thread_lock) */
++		if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++			static uint64_t d295_n = 0;
++			if (++d295_n <= 4) {
++				kernel_debug_string_early("0295 inv enter");
++				d295_hex("0295 self", (uint64_t)(uintptr_t)self);
++				d295_hex("0295 cont", (uint64_t)(uintptr_t)continuation);
++				d295_hex("0295 p1cont", (uint64_t)(uintptr_t)thread->continuation);
++				d295_hex("0295 p1kstack", (uint64_t)(uintptr_t)thread->kernel_stack);
++				d295_hex("0295 p1st", (uint64_t)thread->state);
++			}
++		}
+ 
+ 	/* Update SFI class based on other factors */
+ 	thread->sfi_class = sfi_thread_classify(thread);
+@@ -3148,6 +3178,10 @@
+ 		 */
+ 		if (!thread->kernel_stack) {
+ need_stack:
++			if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++				static uint64_t d295_ns_n = 0;
++				if (++d295_ns_n <= 4) kernel_debug_string_early("0295 inv nostack");
++			}
+ 			if (!stack_alloc_try(thread)) {
+ 				thread_unlock(thread);
+ 				thread_stack_enqueue(thread);
+@@ -3235,6 +3269,13 @@
+ 	 */
+ 
+ 	assert(continuation == self->continuation);
++	if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d295_sw_n = 0;
++		if (++d295_sw_n <= 4) {
++			kernel_debug_string_early("0295 inv switch");
++			d295_hex("0295 sw cont", (uint64_t)(uintptr_t)continuation);
++		}
++	}
+ 	thread = machine_switch_context(self, continuation, thread);
+ 	assert(self == current_thread_volatile());
+ 	TLOG(1, "thread_invoke: returning machine_switch_context: self %p continuation %p thread %p\n", self, continuation, thread);
