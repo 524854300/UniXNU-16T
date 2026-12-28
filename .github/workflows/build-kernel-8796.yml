@@ -956,6 +956,17 @@ jobs:
         #       bsdinit_task / pb 0283 / execve milestones. Silence 0261's
         #       d261_hex body to no-op ((void)buf) + silence direct marks, keep
         #       0261 TIMEOUT exception only. Pure diag; no boot logic changed.
+        # 0289: 0288 photo (two shots 5.5 min apart, 10:44 & 10:50) show KB# frozen
+        #       at 0x6e = "0260 before ufs_scsi_tur" -> NOT "too early", genuinely
+        #       stuck in ufs_scsi(TUR) after ufs_take_over_host succeeded. 0288
+        #       silenced ALL 0261 marks so we cannot see UFS register state inside
+        #       ufs_scsi (dbr0/now0/deadline/now/dbr/is/ocs). 0289 restores 0261
+        #       marks ONLY for TUR (cdb[0]==0x00), keeping all other UFS commands
+        #       silent so the 40-row ring stays clean; keeps 0261 TIMEOUT. Pure
+        #       equal-line edits (58 lines unchanged, no hunk header change) to
+        #       avoid the 0286 no-op trap. Goal: read dbr/is/ocs/now/deadline at
+        #       the stuck TUR to pinpoint whether doorbell never clears or timeout
+        #       mach_absolute_time is stalled.
         if: always()
         run: |
           LOG=dxb/build.log

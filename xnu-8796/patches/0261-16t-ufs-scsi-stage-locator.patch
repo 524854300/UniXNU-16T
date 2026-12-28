@@ -16,7 +16,7 @@
 +		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
 +	}
 +	buf[i] = '\0';
-+	(void)buf; /* 0288: UFS high-freq marks silenced */
++	kernel_debug_string_early(buf); /* 0289: TUR-only diag */
 +}
 +
  
@@ -27,12 +27,12 @@
  
  	ufs_wr(REG_UTRLDBR, 1);
 +	/* 0288: silenced */
-+	d261_hex("0261 dbr0", ufs_rd(REG_UTRLDBR));
-+	d261_hex("0261 now0", mach_absolute_time());
++	if (cdb[0] == 0x00) d261_hex("0261 dbr0", ufs_rd(REG_UTRLDBR));
++	if (cdb[0] == 0x00) d261_hex("0261 now0", mach_absolute_time());
  	uint64_t deadline;
  	nanoseconds_to_absolutetime(CMD_TIMEOUT_NS, &deadline);
  	deadline += mach_absolute_time();
-+	d261_hex("0261 deadline", deadline);
++	if (cdb[0] == 0x00) d261_hex("0261 deadline", deadline);
  	bool sleepable = su.wait && su.ready && ml_get_interrupts_enabled() &&
  	    !ml_at_interrupt_context() && get_preemption_level() == 0;
  	uint64_t spin_until = 0, sleep_interval = 0;
@@ -43,8 +43,8 @@
 +	unsigned int d261_iter = 0;
  	while (ufs_rd(REG_UTRLDBR) & 1) {
  		uint64_t now = mach_absolute_time();
-+		if (d261_iter == 0 || d261_iter == 0x100000u ||
-+		    d261_iter == 0x200000u || d261_iter == 0x400000u) {
++		if (cdb[0] == 0x00 && (d261_iter == 0 || d261_iter == 0x100000u ||
++		    d261_iter == 0x200000u || d261_iter == 0x400000u)) {
 +			d261_hex("0261 now", now);
 +			d261_hex("0261 dbr", ufs_rd(REG_UTRLDBR));
 +			d261_hex("0261 is", ufs_rd(REG_IS));
