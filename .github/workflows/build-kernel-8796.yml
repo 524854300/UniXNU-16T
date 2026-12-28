@@ -927,7 +927,7 @@ jobs:
         #       mark but emits no periodic lines of its own. No functional boot logic
         #       changed; all milestone anchors (0269/0270/0271/0276/0281/0282/0283/
         #       0263/0264/0265) stay.
-        # 0286: 0285 photo = NO panic, 0247 silence confirmed (clean row order),
+        # 0286/0287: 0285 photo = NO panic, 0247 silence confirmed (clean row order),
         #       but seq froze at 231 (0271 before vm_pageout_continue) and 0269 /
         #       pb 0283 / root-mount milestones still not visible: the one-shot
         #       0270/0271/0276/0253/0281 init anchors (~20 lines) fill the entire
@@ -936,6 +936,17 @@ jobs:
         #       20 to 40 rows (rows 20..59) in 0252's cursor hook so the whole
         #       one-shot boot chain fits on screen at once. Pure diag; no boot logic
         #       changed. Screen has 68 rows so 20..59 is fully visible.
+        #       0286 attempt (separate patch, hunk @@ -2994) reported "Applying
+        #       patch" but produced ZERO binary change: 0285 vs 0286 __TEXT_EXEC
+        #       diff = 0 bytes, cursor still 40 + (seq % 20) (magic 0xcccccccd>>36,
+        #       msub #20, add #40). Root cause: its hunk line was far off the real
+        #       0252 block (~row 875), so git apply found no context match and
+        #       silently no-oped while gate only checks for "Applying patch:" text.
+        #       0287 FIX: edit 0252-16t-bootstrap-stage-locator.patch in place
+        #       (the patch that actually introduces the cursor line) to emit
+        #       cepheus_early_reset_cursor_to(20u + (seq % 40u)) directly, and
+        #       remove the ineffective 0286 patch. Gate now verifies 0252 applies
+        #       (which carries the 40-row widening) + binary disasm check.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1124,8 +1135,7 @@ jobs:
             0277-16t-guard-panic-raw-reads \
             0281-16t-lower-vm-pageout-priority \
             0282-16t-lower-basepri-vm \
-            0283-16t-asid-bitmap-phystokv \
-            0286-16t-widen-kb-ring-40
+            0283-16t-asid-bitmap-phystokv
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
