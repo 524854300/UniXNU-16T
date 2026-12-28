@@ -987,6 +987,13 @@ jobs:
         #       succeeds (0264 fs err=0). So ALL root-mount init commands (TUR, GPT
         #       READs, 0265 superblock bread, VFS_MOUNT) get marks+delay and pass,
         #       while post-mount normal I/O stays silent. Keeps 0261 TIMEOUT.
+        # 0292: 0291 photo (13:24 & 13:31, 7 min apart) both frozen at KB#c6 =
+        #       0281 vm_pageout pri 15, pid1 thread fffffe189b7ed820 created but
+        #       never printed 0269 bsdinit_task enter / 0270 ast_user -> pid1 stuck
+        #       before first user-mode return. 0276 exports g_0292_pid1_thread;
+        #       0292 (sched_prim.c thread_block_reason) logs a pid1-only snapshot
+        #       (new th/cont, p1 st/pri/bound/cont, runq) on first 3 iterations or
+        #       whenever pid1 is selected/blocks, capped at 24 snapshots -> no flood.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1175,7 +1182,8 @@ jobs:
             0277-16t-guard-panic-raw-reads \
             0281-16t-lower-vm-pageout-priority \
             0282-16t-lower-basepri-vm \
-            0283-16t-asid-bitmap-phystokv
+            0283-16t-asid-bitmap-phystokv \
+            0292-16t-pid1-state-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

@@ -1,0 +1,52 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3793,6 +3793,22 @@
+  *	thread resumes, it will execute the continuation function
+  *	on a new kernel stack.
+  */
++extern void kernel_debug_string_early(const char *message);
++static void
++d292_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ wait_result_t
+ thread_block_reason(
+ 	thread_continue_t       continuation,
+@@ -3835,6 +3851,26 @@
+ 		thread_lock(self);
+ 		new_thread = thread_select(self, processor, &reason);
+ 		thread_unlock(self);
++		/* 0292: pid1-only scheduler snapshot (no flood) */
++		{
++			extern uint64_t g_0292_pid1_thread;
++			static uint64_t d292_shown = 0;
++			if (g_0292_pid1_thread != 0ULL) {
++				thread_t d292_p1 = (thread_t)(uintptr_t)g_0292_pid1_thread;
++				if ((new_thread == d292_p1 || self == d292_p1 || d292_shown < 3)
++				    && d292_shown < 24) {
++					d292_shown++;
++					kernel_debug_string_early("0292 pid1 snap");
++					d292_hex("0292 new th", (uint64_t)(uintptr_t)new_thread);
++					d292_hex("0292 new cont", (uint64_t)(uintptr_t)new_thread->continuation);
++					d292_hex("0292 p1 st", (uint64_t)d292_p1->state);
++					d292_hex("0292 p1 pri", (uint64_t)d292_p1->sched_pri);
++					d292_hex("0292 p1 bound", (uint64_t)(uintptr_t)d292_p1->bound_processor);
++					d292_hex("0292 p1 cont", (uint64_t)(uintptr_t)d292_p1->continuation);
++					d292_hex("0292 runq", (uint64_t)processor->processor_set->pset_runq.count);
++				}
++			}
++		}
+ 	} while (!thread_invoke(self, new_thread, reason));
+ 
+ 	splx(s);
