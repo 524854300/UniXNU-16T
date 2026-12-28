@@ -1,0 +1,15 @@
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -2994,7 +2994,11 @@
+ 			extern void cepheus_early_reset_cursor_to(unsigned int row);
+ 			extern void cepheus_early_string(const char *s);
+ 			extern void cepheus_early_hex_digits(uintptr_t v, unsigned int digits);
+-			cepheus_early_reset_cursor_to(40u + (seq % 20u));
++			/* 0286: widen KB# ring from 20 to 40 rows (20..59) so the one-shot
++			 * boot chain (0270/0271/0276 + 0269 execve + pb 0283 + 0263/0264/
++			 * 0265 root mount) fits on screen without vm_pageout init anchors
++			 * flushing the decisive milestones out of the 20-row window. */
++			cepheus_early_reset_cursor_to(20u + (seq % 40u));
+ 			cepheus_early_string("0252 KB#");
+ 			cepheus_early_hex_digits((uintptr_t)seq, 2);
+ 			cepheus_early_string(" ");

@@ -927,6 +927,15 @@ jobs:
         #       mark but emits no periodic lines of its own. No functional boot logic
         #       changed; all milestone anchors (0269/0270/0271/0276/0281/0282/0283/
         #       0263/0264/0265) stay.
+        # 0286: 0285 photo = NO panic, 0247 silence confirmed (clean row order),
+        #       but seq froze at 231 (0271 before vm_pageout_continue) and 0269 /
+        #       pb 0283 / root-mount milestones still not visible: the one-shot
+        #       0270/0271/0276/0253/0281 init anchors (~20 lines) fill the entire
+        #       20-row KB# ring (rows 40..59) and flush the decisive launchd/execve
+        #       / asid / root-mount chain out of the window. Widen the KB# ring from
+        #       20 to 40 rows (rows 20..59) in 0252's cursor hook so the whole
+        #       one-shot boot chain fits on screen at once. Pure diag; no boot logic
+        #       changed. Screen has 68 rows so 20..59 is fully visible.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1115,7 +1124,8 @@ jobs:
             0277-16t-guard-panic-raw-reads \
             0281-16t-lower-vm-pageout-priority \
             0282-16t-lower-basepri-vm \
-            0283-16t-asid-bitmap-phystokv
+            0283-16t-asid-bitmap-phystokv \
+            0286-16t-widen-kb-ring-40
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
