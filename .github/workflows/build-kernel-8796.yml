@@ -967,6 +967,16 @@ jobs:
         #       avoid the 0286 no-op trap. Goal: read dbr/is/ocs/now/deadline at
         #       the stuck TUR to pinpoint whether doorbell never clears or timeout
         #       mach_absolute_time is stalled.
+        # 0290: 0289 photo = TUR passed once (dbr0=1, now0, deadline, no TIMEOUT,
+        #       no loop marks) then 0260 before ufs_find_partition; a later shot
+        #       10 min apart still frozen at KB#72 = 0260 before ufs_find_partition
+        #       -> stuck inside ufs_find_partition's first GPT READ(10) (cdb=0x28)
+        #       which 0289's cdb[0]==0x00 gate silenced (both hiding UFS register
+        #       state AND removing the framebuffer-write delay that let TUR pass).
+        #       0290 changes gate from cdb[0]==0x00 to !su.ready: init-phase commands
+        #       (TUR + GPT READs) get marks+delay, post-mount normal I/O stays silent
+        #       (su.ready=true set at end of cepheus_ufs_init). Equal-line edits (58
+        #       lines unchanged) to avoid 0286 no-op trap. Keeps 0261 TIMEOUT.
         if: always()
         run: |
           LOG=dxb/build.log
