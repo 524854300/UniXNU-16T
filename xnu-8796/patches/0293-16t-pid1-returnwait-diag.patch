@@ -1,0 +1,72 @@
+--- a/osfmk/kern/task.c
++++ b/osfmk/kern/task.c
+@@ -746,6 +746,24 @@
+ 	task->t_procflags &= ~TPF_EXEC_COPY;
+ }
+ 
++/* 0293: pid1-only returnwait diag */
++extern void kernel_debug_string_early(const char *message);
++extern uint64_t g_0292_pid1_thread;
++static void
++d293_hex(const char *tag, uint64_t v)
++{
++	char buf[64];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) {
++		buf[i++] = hx[(v >> ((k - 1) * 4)) & 0xf];
++	}
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ event_t
+ task_get_return_wait_event(task_t task)
+ {
+@@ -755,6 +773,16 @@
+ void
+ task_clear_return_wait(task_t task, uint32_t flags)
+ {
++	if (g_0292_pid1_thread &&
++	    task == get_threadtask((thread_t)(uintptr_t)g_0292_pid1_thread)) {
++		static uint64_t d293_tcrw_n = 0;
++		if (++d293_tcrw_n <= 12) {
++			kernel_debug_string_early("0293 tcrw enter");
++			d293_hex("0293 tcrw flags", (uint64_t)flags);
++			d293_hex("0293 tcrw rwf", (uint64_t)task->t_returnwaitflags);
++			d293_hex("0293 tcrw task", (uint64_t)(uintptr_t)task);
++		}
++	}
+ 	if (flags & TCRW_CLEAR_INITIAL_WAIT) {
+ 		thread_wakeup(task_get_return_wait_event(task));
+ 	}
+@@ -787,6 +815,16 @@
+ task_wait_to_return(void)
+ {
+ 	task_t task = current_task();
++	if (g_0292_pid1_thread &&
++	    current_thread() == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d293_twtr_n = 0;
++		if (++d293_twtr_n <= 12) {
++			kernel_debug_string_early("0293 twtr enter");
++			d293_hex("0293 twtr rwf", (uint64_t)task->t_returnwaitflags);
++			d293_hex("0293 twtr task", (uint64_t)(uintptr_t)task);
++			d293_hex("0293 twtr inh", (uint64_t)(uintptr_t)task->returnwait_inheritor);
++		}
++	}
+ 
+ 	is_write_lock(task->itk_space);
+ 
+@@ -831,6 +869,10 @@
+ 	mac_proc_notify_exec_complete(current_proc());
+ #endif
+ 
++	if (g_0292_pid1_thread &&
++	    current_thread() == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		kernel_debug_string_early("0293 twtr to_user");
++	}
+ 	thread_bootstrap_return();
+ }
+ 

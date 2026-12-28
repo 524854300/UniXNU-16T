@@ -994,6 +994,15 @@ jobs:
         #       0292 (sched_prim.c thread_block_reason) logs a pid1-only snapshot
         #       (new th/cont, p1 st/pri/bound/cont, runq) on first 3 iterations or
         #       whenever pid1 is selected/blocks, capped at 24 snapshots -> no flood.
+        # 0293: 0292 photo = pid1 (fffffe2be6371820) IS selected by thread_select
+        #       (0292 new th=pid1 repeated), st=TH_RUN(4), bound=0, pri 31->46
+        #       (turnstile inheritance boost), but continuation toggles between
+        #       _task_wait_to_return and 0 (THREAD_CONTINUE_NULL) and pid1 blocks
+        #       repeatedly: stuck in task_wait_to_return() waiting for
+        #       TRW_LRETURNWAIT to clear, never reaching bsdinit_task/userspace.
+        #       0293 (task.c) adds pid1-only marks in task_clear_return_wait()
+        #       (flags/rwf/task) and task_wait_to_return() (rwf/task/inh +
+        #       to_user before thread_bootstrap_return), capped at 12 -> no flood.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1183,7 +1192,8 @@ jobs:
             0281-16t-lower-vm-pageout-priority \
             0282-16t-lower-basepri-vm \
             0283-16t-asid-bitmap-phystokv \
-            0292-16t-pid1-state-diag
+            0292-16t-pid1-state-diag \
+            0293-16t-pid1-returnwait-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
