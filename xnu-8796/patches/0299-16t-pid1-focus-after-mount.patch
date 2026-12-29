@@ -1,0 +1,21 @@
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -814,6 +814,7 @@
+ 			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
+ 			"0295 inv switch", "0295 sw cont", "0295 inv nostack"
+ 		};
++		extern int cepheus_ufs_diag_quiet;
+ 		const char *d298_m = message ? message : "";
+ 		unsigned int d298_i;
+ 		int d298_keep = 0;
+@@ -822,7 +823,9 @@
+ 			while (*p && *q && *p == *q) { p++; q++; }
+ 			if (!*p) { d298_keep = 1; break; }
+ 		}
+-		if (!d298_keep) {
++		/* 0299: UFS init (setconf -> IOFindBSDRoot -> 0261 polling) needs the
++		 * write-to-screen delay; only focus-filter after root mount succeeds. */
++		if (!d298_keep && cepheus_ufs_diag_quiet) {
+ 			return;
+ 		}
+ 	}

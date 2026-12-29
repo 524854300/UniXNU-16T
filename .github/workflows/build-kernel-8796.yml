@@ -1056,6 +1056,13 @@ jobs:
         #       + key boot milestones reach the 0252 KB# ring; (2) pid1-only marks before
         #       both call_continuation() sites dumping the continuation fn + LR. Pure diag;
         #       no boot logic changed. Cap 4 each -> no flood.
+        # 0299: 0298 photo = boot regressed to `0255 before setconf` (after setconf absent).
+        #       0298 whitelist dropped 0261 (and 0259/0260) UFS polling diagnostics,
+        #       removing the write-to-screen delay UFS TUR/superblock read depends on
+        #       (same root cause as 0289~0291). 0299 gates the 0298 whitelist on
+        #       cepheus_ufs_diag_quiet: quiet==0 (before root mount) passes ALL diagnostics
+        #       (keeps UFS delay, identical to 0297); quiet==1 (set by 0264 after VFS_MOUNT
+        #       succeeds) enables pid1-focus whitelist. Single hunk in kdebug.c, pure diag.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1250,7 +1257,8 @@ jobs:
             0295-16t-pid1-invoke-diag \
             0296-16t-pid1-block-lr-diag \
             0297-16t-pid1-first-jump-diag \
-            0298-16t-pid1-focus-mode
+            0298-16t-pid1-focus-mode \
+            0299-16t-pid1-focus-after-mount
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
