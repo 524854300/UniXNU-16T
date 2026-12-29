@@ -1,0 +1,64 @@
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -803,6 +803,29 @@
+ void
+ kernel_debug_string_early(const char *message)
+ {
++	/* 0298: pid1-focus mode. Only pid1-specific tags and key boot
++	 * milestones may reach the 0252 KB# 40-row ring; silence high-frequency
++	 * non-pid1 diagnostics so pid1's switch-in chain owns the window.
++	 * Pure diag gate: no boot logic changed, revert by removing 0298. */
++	{
++		static const char *const d298_ok[] = {
++			"0252 KB#", "0255 ", "0263 ", "0264 ", "0265 ",
++			"0269 ", "0270 ", "0276 ", "pb 0283",
++			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
++			"0295 inv switch", "0295 sw cont", "0295 inv nostack"
++		};
++		const char *d298_m = message ? message : "";
++		unsigned int d298_i;
++		int d298_keep = 0;
++		for (d298_i = 0; d298_i < sizeof(d298_ok) / sizeof(d298_ok[0]); d298_i++) {
++			const char *p = d298_ok[d298_i], *q = d298_m;
++			while (*p && *q && *p == *q) { p++; q++; }
++			if (!*p) { d298_keep = 1; break; }
++		}
++		if (!d298_keep) {
++			return;
++		}
++	}
+ 	uintptr_t a[4] = { 0 };
+ 	strncpy((char *)a, message, sizeof(a));
+ 	KERNEL_DEBUG_EARLY(TRACE_INFO_STRING, a[0], a[1], a[2], a[3]);
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3131,6 +3131,14 @@
+ 				enable_interrupts = FALSE;
+ 			}
+ 
++			if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++				static uint64_t d298_ic_n = 0;
++				if (++d298_ic_n <= 4) {
++					kernel_debug_string_early("0298 ic enter");
++					d295_hex("0298 ic fn", (uint64_t)(uintptr_t)continuation);
++					d295_hex("0298 ic lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++				}
++			}
+ 			assert(continuation);
+ 			call_continuation(continuation, parameter,
+ 			    thread->wait_result, enable_interrupts);
+@@ -4069,6 +4077,14 @@
+ #endif /* KASAN_TBI */
+ 
+ 
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d298_cc_n = 0;
++		if (++d298_cc_n <= 4) {
++			kernel_debug_string_early("0298 cc enter");
++			d295_hex("0298 cc fn", (uint64_t)(uintptr_t)continuation);
++			d295_hex("0298 cc lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++		}
++	}
+ 	call_continuation(continuation, parameter, self->wait_result, enable_interrupts);
+ 	/*NOTREACHED*/
+ }

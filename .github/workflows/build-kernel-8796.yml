@@ -1044,6 +1044,18 @@ jobs:
         #       x30 (PC = first instruction after switch-in), [ctx+0x50]=fp, [ctx+0x60]=sp;
         #       plus thread_continue() entry (continuation-stitch path). pid1-only, cap 4
         #       each -> no flood. Pure diag; no boot logic changed.
+        # 0298: 0297 photo = DECISIVE REFUTATION of "first jump stuck". saved pc values
+        #       are BOTH healthy standard resume points: _thread_continue (first switch-in)
+        #       and _machine_switch_context+0x88 (standard x30 return after _Switch_context),
+        #       ctx=fffffe9999fdb30 constant in pid1 stack -> pid1 switched in >=3 times,
+        #       switched out & returned >=2 times. 0297 cont enter / 0293 twtr / 0296 pid1
+        #       block / 0269 bsdinit_task enter absent from the 40-row KB# window ONLY
+        #       because non-pid1 high-frequency diagnostics (0295 inv enter/self/cont/p1*,
+        #       0271 vm_pageout, 0253 late-boot) flood the ring. 0298 = pid1-focus mode:
+        #       (1) kdebug.c kernel_debug_string_early() whitelist gate so only pid1 tags
+        #       + key boot milestones reach the 0252 KB# ring; (2) pid1-only marks before
+        #       both call_continuation() sites dumping the continuation fn + LR. Pure diag;
+        #       no boot logic changed. Cap 4 each -> no flood.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1237,7 +1249,8 @@ jobs:
             0293-16t-pid1-returnwait-diag \
             0295-16t-pid1-invoke-diag \
             0296-16t-pid1-block-lr-diag \
-            0297-16t-pid1-first-jump-diag
+            0297-16t-pid1-first-jump-diag \
+            0298-16t-pid1-focus-mode
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
