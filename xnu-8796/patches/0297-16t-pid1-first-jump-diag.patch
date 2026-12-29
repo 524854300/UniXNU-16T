@@ -1,0 +1,38 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3276,6 +3276,20 @@
+ 			d295_hex("0295 sw cont", (uint64_t)(uintptr_t)continuation);
+ 		}
+ 	}
++	/* 0297: pid1 saved-context PC dump (first instruction after switch-in) */
++	if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d297_saved_n = 0;
++		if (++d297_saved_n <= 4) {
++			uint64_t d297_ctx = *(volatile uint64_t *)((uintptr_t)thread + 0x158);
++			kernel_debug_string_early("0297 saved ctx");
++			d295_hex("0297 ctx", d297_ctx);
++			if (d297_ctx) {
++				d295_hex("0297 saved pc", *(volatile uint64_t *)(d297_ctx + 0x58));
++				d295_hex("0297 saved fp", *(volatile uint64_t *)(d297_ctx + 0x50));
++				d295_hex("0297 saved sp", *(volatile uint64_t *)(d297_ctx + 0x60));
++			}
++		}
++	}
+ 	thread = machine_switch_context(self, continuation, thread);
+ 	assert(self == current_thread_volatile());
+ 	TLOG(1, "thread_invoke: returning machine_switch_context: self %p continuation %p thread %p\n", self, continuation, thread);
+@@ -4010,6 +4024,14 @@
+ 	thread_t        thread)
+ {
+ 	thread_t                self = current_thread();
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d297_cont_n = 0;
++		if (++d297_cont_n <= 4) {
++			kernel_debug_string_early("0297 cont enter");
++			d295_hex("0297 cont fn", (uint64_t)(uintptr_t)self->continuation);
++			d295_hex("0297 cont lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++		}
++	}
+ 	thread_continue_t       continuation;
+ 	void                    *parameter;
+ 

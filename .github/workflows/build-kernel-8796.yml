@@ -1032,6 +1032,18 @@ jobs:
         #       blk lr (__builtin_return_address(0)) -> reveals the exact function pid1
         #       reached after switch-in and the call site where it re-blocks, capped at
         #       8 -> no flood. Pure diag; no boot logic changed.
+        # 0297: 0296 photo = DECISIVE REFUTATION. ZERO 0296 pid1 block lines (0296 mark
+        #       at thread_block_reason entry, self==pid1, cap 8, disasm-verified built),
+        #       and ZERO 0293 twtr / 0269 bsdinit_task -> pid1 DID switch onto CPU
+        #       (0295 inv switch cap 4) but NEVER called thread_block_reason, NEVER ran
+        #       task_wait_to_return / bsdinit_task body. pid1 is preempted (AST_PREEMPT,
+        #       bypasses thread_block_reason) and repeatedly re-switched-in, stalling on
+        #       the very first jump after switch-in. 0297 dumps pid1's saved kernel
+        #       context right before machine_switch_context: from _Switch_context @
+        #       0xfffffe0007499240, thread+0x158 = machine_context ptr, [ctx+0x58]=saved
+        #       x30 (PC = first instruction after switch-in), [ctx+0x50]=fp, [ctx+0x60]=sp;
+        #       plus thread_continue() entry (continuation-stitch path). pid1-only, cap 4
+        #       each -> no flood. Pure diag; no boot logic changed.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1224,7 +1236,8 @@ jobs:
             0292-16t-pid1-state-diag \
             0293-16t-pid1-returnwait-diag \
             0295-16t-pid1-invoke-diag \
-            0296-16t-pid1-block-lr-diag
+            0296-16t-pid1-block-lr-diag \
+            0297-16t-pid1-first-jump-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
