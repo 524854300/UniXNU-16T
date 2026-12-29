@@ -1063,6 +1063,14 @@ jobs:
         #       cepheus_ufs_diag_quiet: quiet==0 (before root mount) passes ALL diagnostics
         #       (keeps UFS delay, identical to 0297); quiet==1 (set by 0264 after VFS_MOUNT
         #       succeeds) enables pid1-focus whitelist. Single hunk in kdebug.c, pure diag.
+        # 0300: 0299 photo = fix succeeded (0264 fs err=0, pid1 created & switching),
+        #       but 0297 cont enter / 0298 cc/ic enter are first-switch-in-only marks
+        #       that rolled out of the 40-row window; pid1 resumes via
+        #       _machine_switch_context+0x88 and never passes them again. Unknown: which
+        #       continuation function pid1 executes on switch-in. 0300 adds an independent
+        #       pid1-only block (own cap 8) before machine_switch_context() dumping
+        #       thread->continuation + thread->state, reusing "0297 " whitelist prefix.
+        #       Single hunk in sched_prim.c, pure diag; no boot logic changed.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1258,7 +1266,8 @@ jobs:
             0296-16t-pid1-block-lr-diag \
             0297-16t-pid1-first-jump-diag \
             0298-16t-pid1-focus-mode \
-            0299-16t-pid1-focus-after-mount
+            0299-16t-pid1-focus-after-mount \
+            0300-16t-pid1-cont-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

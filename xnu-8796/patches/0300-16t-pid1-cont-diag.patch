@@ -1,0 +1,17 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3290,6 +3290,14 @@
+ 			}
+ 		}
+ 	}
++	/* 0300: pid1's own continuation (function executed on switch-in), own cap 8 */
++	if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d300_n = 0;
++		if (++d300_n <= 8) {
++			d295_hex("0297 p1cont", (uint64_t)(uintptr_t)thread->continuation);
++			d295_hex("0297 p1st", (uint64_t)thread->state);
++		}
++	}
+ 	thread = machine_switch_context(self, continuation, thread);
+ 	assert(self == current_thread_volatile());
+ 	TLOG(1, "thread_invoke: returning machine_switch_context: self %p continuation %p thread %p\n", self, continuation, thread);
