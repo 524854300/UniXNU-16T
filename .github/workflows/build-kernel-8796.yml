@@ -1071,6 +1071,15 @@ jobs:
         #       pid1-only block (own cap 8) before machine_switch_context() dumping
         #       thread->continuation + thread->state, reusing "0297 " whitelist prefix.
         #       Single hunk in sched_prim.c, pure diag; no boot logic changed.
+        # 0301: 0300 photo = pid1 created (0276), switches in >=3x/out >=2x,
+        #       0297 p1cont=0 (continuation, NOT first-jump PC), 0297 p1st=4 (TH_RUN),
+        #       0297 saved pc=_machine_switch_context+0x88 (standard switch-out resume),
+        #       0295 inv nostack x1; 0296 pid1 block / 0293 twtr / 0269 bsdinit_task /
+        #       0298 cc/ic never appear. Disassembly proves pid1 resumes at
+        #       _machine_switch_context+0x88 -> thread_invoke tail -> bl _thread_dispatch.
+        #       0301 adds a pid1-only bounded 6-frame LR backtrace at thread_dispatch()
+        #       entry (self == pid1, on pid1's OWN restored kernel stack), reusing
+        #       "0297 " prefix + d295_hex. Single hunk in sched_prim.c, cap 4, pure diag.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1267,7 +1276,8 @@ jobs:
             0297-16t-pid1-first-jump-diag \
             0298-16t-pid1-focus-mode \
             0299-16t-pid1-focus-after-mount \
-            0300-16t-pid1-cont-diag
+            0300-16t-pid1-cont-diag \
+            0301-16t-pid1-dispatch-bt
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

@@ -1,0 +1,25 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3429,6 +3429,22 @@
+ {
+ 	processor_t             processor = self->last_processor;
+ 	bool was_idle = false;
++	/* 0301: pid1 kernel-stack LR backtrace on switch-in (on pid1's own stack) */
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d301_n = 0;
++		if (++d301_n <= 4) {
++			uint64_t d301_fp = (uint64_t)__builtin_frame_address(0);
++			int d301_i;
++			kernel_debug_string_early("0297 td bt");
++			for (d301_i = 0; d301_i < 6 && d301_fp; d301_i++) {
++				uint64_t d301_lr = *(volatile uint64_t *)(d301_fp + 8);
++				uint64_t d301_next = *(volatile uint64_t *)d301_fp;
++				d295_hex("0297 bt", d301_lr);
++				if (d301_next <= d301_fp || d301_next > d301_fp + 0x8000) break;
++				d301_fp = d301_next;
++			}
++		}
++	}
+ 
+ 	assert(processor == current_processor());
+ 	assert(self == current_thread_volatile());
