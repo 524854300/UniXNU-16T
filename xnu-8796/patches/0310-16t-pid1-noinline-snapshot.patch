@@ -1,0 +1,62 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -2941,6 +2941,9 @@
+ /* 0309: fresh volatile armed + pid1 pointer, reloaded after switch via barrier */
+ static volatile uint64_t g_0309_armed = 0;
+ static volatile uint64_t g_0309_pid1  = 0;
++/* 0310: noinline snapshot globals, read only inside a separate function */
++static volatile uint64_t g_0310_armed = 0;
++static volatile uint64_t g_0310_pid1  = 0;
+ static void
+ d295_hex(const char *tag, uint64_t v)
+ {
+@@ -2954,6 +2957,29 @@
+ 	}
+ 	buf[i] = '\0';
+ 	kernel_debug_string_early(buf);
++}
++
++/* 0310: noinline so its prologue adrp's the global page into a caller-saved
++ * register, never reusing thread_invoke's stale x23/x24/x25/x27 clobbered
++ * by _Switch_context. Prints the exact pid1 switch-in moment. */
++__attribute__((noinline)) static void
++d0310_snapshot(thread_t self, thread_t old)
++{
++	__asm__ volatile("" ::: "memory");
++	if (!g_0310_armed) {
++		return;
++	}
++	g_0310_armed = 0;
++	uint64_t q0_pid1 = g_0310_pid1;
++	thread_t cur = current_thread_volatile();
++	kernel_debug_string_early("0297 q0 post");
++	d295_hex("0297 q0 cur", (uint64_t)(uintptr_t)cur);
++	d295_hex("0297 q0 self", (uint64_t)(uintptr_t)self);
++	d295_hex("0297 q0 old", (uint64_t)(uintptr_t)old);
++	d295_hex("0297 q0 pid1", q0_pid1);
++	d295_hex("0297 q0 st", (uint64_t)cur->state);
++	d295_hex("0297 q0 rsn", (uint64_t)cur->reason);
++	d295_hex("0297 q0 lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
+ }
+ 
+ static boolean_t
+@@ -3310,6 +3336,9 @@
+ 		g_0309_pid1 = (uint64_t)(uintptr_t)thread;
+ 		__asm__ volatile("" ::: "memory");
+ 		g_0309_armed = 1;
++		g_0310_pid1 = (uint64_t)(uintptr_t)thread;
++		__asm__ volatile("" ::: "memory");
++		g_0310_armed = 1;
+ 		if (++d300_n <= 8 || (d300_n % 8) == 0) {
+ 			d295_hex("0297 p1cont", (uint64_t)(uintptr_t)thread->continuation);
+ 			d295_hex("0297 p1st", (uint64_t)thread->state);
+@@ -3346,6 +3375,9 @@
+ 		d295_hex("0297 p9 rsn", (uint64_t)self->reason);
+ 		d295_hex("0297 p9 lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
+ 	}
++	/* 0310: noinline pid1-only snapshot; fresh adrp in callee, no stale regs */
++	__asm__ volatile("" ::: "memory");
++	d0310_snapshot(self, thread);
+ 	/* 0307: BEFORE assert, ungated armed snapshot (assert may b.ne to cold path) */
+ 	if (g_0306_armed) {
+ 		static uint64_t d307_n = 0;

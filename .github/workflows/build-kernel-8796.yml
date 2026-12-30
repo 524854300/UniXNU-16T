@@ -1168,6 +1168,18 @@ jobs:
         #       "0297 p9 post"/"p9 cur"/"p9 self"/"p9 old"/"p9 pid1"/"p9 st"/"p9 rsn"/
         #       "p9 lr" (p9 pid1 from g_0309_pid1, never stale [x27]). 3 hunks in
         #       sched_prim.c, "0297 " prefix, pure diag; no boot logic.
+        # 0310: 0309 disassembly found compiler artifact bug (3rd recurrence): pre-switch-in
+        #       adrp cached global page into callee-saved x24/x23/x25 (0x735d974/978/97c),
+        #       post-switch-in gate 0x735da7c ldr x8,[x25,#0xdd0] reused stale x25 clobbered
+        #       by _Switch_context (0x749927c/9280/9284 ldr x23/x24, adrp x25,#0x7180000) ->
+        #       wrong address -> armed==0 -> p9 silent (memory clobber reloads value, not CSE'd
+        #       address register). 0310 moves armed check + pid1-only snapshot into a
+        #       __attribute__((noinline)) static function d0310_snapshot(): its prologue MUST
+        #       adrp the global page into a caller-saved reg, never reusing thread_invoke's
+        #       stale x23/x24/x25/x27. Post-switch-in barrier + call; UNCAPPED "0297 q0 post"/
+        #       "q0 cur"/"q0 self"/"q0 old"/"q0 pid1"/"q0 st"/"q0 rsn"/"q0 lr" (q0 cur =
+        #       tpidr_el1 hardware ground truth). 4 hunks in sched_prim.c, "0297 " prefix,
+        #       pure diag; no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1373,7 +1385,8 @@ jobs:
             0306-16t-pid1-armed-window \
             0307-16t-pid1-arm-pre-assert \
             0308-16t-pid1-post-switch-ungated \
-            0309-16t-pid1-armed-reload
+            0309-16t-pid1-armed-reload \
+            0310-16t-pid1-noinline-snapshot
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
