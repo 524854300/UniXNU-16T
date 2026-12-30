@@ -1104,6 +1104,17 @@ jobs:
         #       struct processor has no 'ast' member in this XNU), LR (thread_invoke
         #       caller), self->state, self->wait_result, old thread (own cap 6). Single
         #       hunk in sched_prim.c, "0297 " prefix, pure diag; no boot logic.
+        # 0304: 0303 two photos (11:00 & 11:10, 10 min apart) = byte-identical 40
+        #       rows (KB#f0..KB#ef frozen). Root cause: ALL diag marks have small caps
+        #       (saved ctx 2, p1cont 8, sw cont 4, tcrw 12, inv ret 6) -> once exhausted
+        #       the window stops showing ANY pid1 state at all. 0293 tcrw flags=3 rwf=3
+        #       DID fire (return-wait cleared), but 0293 twtr enter/to_user & 0270
+        #       ast_user N never appear. 0304: convert pid1 "0297 saved ctx" (pre-
+        #       switch-in saved pc/fp/sp) and "0297 inv ret" (post-switch-in reason/
+        #       lr/state/wait_result/old) into continuous periodic sampling (<=cap ||
+        #       n%8==0) + "0297 ret csw" counter, so ANY photo shows pid1's live
+        #       switch-in state, never silent. 2 hunks in sched_prim.c, "0297 " prefix,
+        #       pure diag; no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1303,7 +1314,8 @@ jobs:
             0300-16t-pid1-cont-diag \
             0301-16t-pid1-dispatch-bt \
             0302-16t-pid1-continue-entry-diag \
-            0303-16t-pid1-post-switch-state
+            0303-16t-pid1-post-switch-state \
+            0304-16t-pid1-continuous-sample
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
