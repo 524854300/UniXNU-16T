@@ -1,0 +1,42 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -2971,12 +2971,15 @@
+ 	}
+ 	uint64_t q0_pid1 = g_0310_pid1;
+ 	thread_t cur = current_thread_volatile();
+-	/* 0312: pid1-ON-CPU-only. Only fire when the hardware current thread
+-	 * (tpidr_el1) is pid1 itself, so every sample is the exact moment pid1
+-	 * runs on CPU; 6-frame kernel stack backtrace shows where it executes. */
+-	if (cur != (thread_t)(uintptr_t)q0_pid1) {
+-		static uint64_t d312_hb = 0;
+-		if ((++d312_hb % 64) == 0) {
++	/* 0313: pid1-ON-CPU or pid1-JUST-OFF-CPU. Fire whenever pid1 is either
++	 * the hardware current thread (tpidr_el1) or the thread just switched
++	 * away (old), so every sample brackets pid1's on-CPU execution; 6-frame
++	 * kernel stack backtrace shows where it executes. Heartbeat %16 keeps
++	 * hb cur vs hb pid1 reconciliation inside the 40-row window. */
++	if (cur != (thread_t)(uintptr_t)q0_pid1 &&
++	    old != (thread_t)(uintptr_t)q0_pid1) {
++		static uint64_t d313_hb = 0;
++		if ((++d313_hb % 16) == 0) {
+ 			kernel_debug_string_early("0297 hb");
+ 			d295_hex("0297 hb cur", (uint64_t)(uintptr_t)cur);
+ 			d295_hex("0297 hb pid1", q0_pid1);
+@@ -3363,7 +3366,7 @@
+ 		g_0310_pid1 = (uint64_t)(uintptr_t)thread;
+ 		__asm__ volatile("" ::: "memory");
+ 		g_0310_armed = 1;
+-		if (++d300_n <= 8 || (d300_n % 8) == 0) {
++		if (++d300_n <= 2 || (d300_n % 32) == 0) {
+ 			d295_hex("0297 p1cont", (uint64_t)(uintptr_t)thread->continuation);
+ 			d295_hex("0297 p1st", (uint64_t)thread->state);
+ 			d295_hex("0297 p1wr", (uint64_t)thread->wait_result);
+@@ -3378,7 +3381,7 @@
+ 	{
+ 		static volatile uint64_t d308_n = 0;
+ 		uint64_t d308_seq = ++d308_n;
+-		if (d308_seq <= 2 || (d308_seq % 32) == 0) {
++		if (d308_seq <= 2 || (d308_seq % 64) == 0) {
+ 			kernel_debug_string_early("0297 ps post");
+ 			d295_hex("0297 ps cur", (uint64_t)(uintptr_t)current_thread_volatile());
+ 			d295_hex("0297 ps self", (uint64_t)(uintptr_t)self);
