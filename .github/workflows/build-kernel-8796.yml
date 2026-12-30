@@ -1180,6 +1180,17 @@ jobs:
         #       "q0 cur"/"q0 self"/"q0 old"/"q0 pid1"/"q0 st"/"q0 rsn"/"q0 lr" (q0 cur =
         #       tpidr_el1 hardware ground truth). 4 hunks in sched_prim.c, "0297 " prefix,
         #       pure diag; no boot logic.
+        # 0311: 0310 true screen confirmed disasm-correct armed logic (set 0x735d9a8 /
+        #       read 0x73647d4 same addr g_0310_armed=0x7c3cde0; 0x735db20 bl
+        #       _d0310_snapshot unconditional; 0308 "0297 ps post" periodic firing), yet
+        #       q0 all absent -> one-shot armed snapshot fired at pid1 switch-in then got
+        #       flushed out of the 40-row ring by high-frequency periodic probes; same
+        #       explains 0306 arm post / 0307 arm pre / 0309 p9 absence. 0311: keep
+        #       g_0310_armed=1 (never clear) + periodic q0 (d311_seq<=8||n%8==0) so pid1
+        #       snapshot persists; add "0297 p1wr"/"p1rsn"/"p1pri" (wait_result/reason/
+        #       sched_pri) to pre-switch-in pid1 block; throttle "0297 saved ctx" & "0297 ps
+        #       post" to %32 so pid1 state owns the window. 4 hunks in sched_prim.c,
+        #       "0297 " prefix, pure diag; no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1386,7 +1397,8 @@ jobs:
             0307-16t-pid1-arm-pre-assert \
             0308-16t-pid1-post-switch-ungated \
             0309-16t-pid1-armed-reload \
-            0310-16t-pid1-noinline-snapshot
+            0310-16t-pid1-noinline-snapshot \
+            0311-16t-pid1-window-settle
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

@@ -1,0 +1,45 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -2969,7 +2969,13 @@
+ 	if (!g_0310_armed) {
+ 		return;
+ 	}
+-	g_0310_armed = 0;
++	/* 0311: keep armed=1, periodic q0 so it cannot be flushed out of the
++	 * 40-row ring; q0 cur==q0 pid1 in any sample proves pid1 ran on CPU. */
++	static uint64_t d311_q0_n = 0;
++	uint64_t d311_seq = ++d311_q0_n;
++	if (d311_seq > 8 && (d311_seq % 8) != 0) {
++		return;
++	}
+ 	uint64_t q0_pid1 = g_0310_pid1;
+ 	thread_t cur = current_thread_volatile();
+ 	kernel_debug_string_early("0297 q0 post");
+@@ -3318,7 +3324,7 @@
+ 	/* 0297: pid1 saved-context PC dump (first instruction after switch-in) */
+ 	if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 		static uint64_t d297_saved_n = 0;
+-		if (++d297_saved_n <= 2 || (d297_saved_n % 8) == 0) {
++		if (++d297_saved_n <= 2 || (d297_saved_n % 32) == 0) {
+ 			uint64_t d297_ctx = *(volatile uint64_t *)((uintptr_t)thread + 0x158);
+ 			kernel_debug_string_early("0297 saved ctx");
+ 			d295_hex("0297 ctx", d297_ctx);
+@@ -3342,6 +3348,9 @@
+ 		if (++d300_n <= 8 || (d300_n % 8) == 0) {
+ 			d295_hex("0297 p1cont", (uint64_t)(uintptr_t)thread->continuation);
+ 			d295_hex("0297 p1st", (uint64_t)thread->state);
++			d295_hex("0297 p1wr", (uint64_t)thread->wait_result);
++			d295_hex("0297 p1rsn", (uint64_t)thread->reason);
++			d295_hex("0297 p1pri", (uint64_t)thread->sched_pri);
+ 		}
+ 	}
+ 	thread = machine_switch_context(self, continuation, thread);
+@@ -3351,7 +3360,7 @@
+ 	{
+ 		static volatile uint64_t d308_n = 0;
+ 		uint64_t d308_seq = ++d308_n;
+-		if (d308_seq <= 8 || (d308_seq % 8) == 0) {
++		if (d308_seq <= 2 || (d308_seq % 32) == 0) {
+ 			kernel_debug_string_early("0297 ps post");
+ 			d295_hex("0297 ps cur", (uint64_t)(uintptr_t)current_thread_volatile());
+ 			d295_hex("0297 ps self", (uint64_t)(uintptr_t)self);
