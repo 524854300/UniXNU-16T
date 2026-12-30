@@ -1145,6 +1145,19 @@ jobs:
         #       fresh "0297 arm pre"/"ap cur"/"ap self"/"ap old"/"ap pid1"/"ap st"/"ap rsn"
         #       tags; arm pre present + arm post absent proves assert cold path. 1 hunk in
         #       sched_prim.c, "0297 " prefix, pure diag; no boot logic.
+        # 0308: 0307 photo = decisive root cause (overturns 0306 assert cold path):
+        #       even "0297 arm pre" BEFORE assert (gated only by g_0306_armed) absent,
+        #       while the same pre-switch-in block setting armed ("0297 p1cont"/"p1st")
+        #       fired. Disasm: _Switch_context 0x74992d8 "ldp x23,x24,[x3,#0x20]"
+        #       restores NEW thread's x23; pre-switch-in 0x735d974 cached global page
+        #       base in x23, post-switch-in 0x735d9e0 reuses clobbered x23 -> wrong
+        #       address -> armed never 1. Same mechanism explains 0303..0307 five
+        #       consecutive "post-switch-in all silent". 0308: insert UNGATED periodic
+        #       snapshot right after machine_switch_context() returns, with
+        #       "__asm__ volatile(\"\" ::: \"memory\")" barrier forcing global address
+        #       reload after _Switch_context, tags "0297 ps post"/"ps cur"/"ps self"/
+        #       "ps old"/"ps pid1"/"ps st"/"ps rsn" (cap 8||n%8==0, d308_n). 1 hunk in
+        #       sched_prim.c, "0297 " prefix, pure diag; no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1348,7 +1361,8 @@ jobs:
             0304-16t-pid1-continuous-sample \
             0305-16t-pid1-post-path-periodic \
             0306-16t-pid1-armed-window \
-            0307-16t-pid1-arm-pre-assert
+            0307-16t-pid1-arm-pre-assert \
+            0308-16t-pid1-post-switch-ungated
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

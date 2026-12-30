@@ -1,0 +1,25 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3310,6 +3310,22 @@
+ 		}
+ 	}
+ 	thread = machine_switch_context(self, continuation, thread);
++	/* 0308: UNGATED post-switch-in snapshot; _Switch_context clobbers x23/x27,
++	 * so force global address reload via memory barrier, no cached gate. */
++	__asm__ volatile("" ::: "memory");
++	{
++		static volatile uint64_t d308_n = 0;
++		uint64_t d308_seq = ++d308_n;
++		if (d308_seq <= 8 || (d308_seq % 8) == 0) {
++			kernel_debug_string_early("0297 ps post");
++			d295_hex("0297 ps cur", (uint64_t)(uintptr_t)current_thread_volatile());
++			d295_hex("0297 ps self", (uint64_t)(uintptr_t)self);
++			d295_hex("0297 ps old", (uint64_t)(uintptr_t)thread);
++			d295_hex("0297 ps pid1", (uint64_t)(uintptr_t)g_0292_pid1_thread);
++			d295_hex("0297 ps st", (uint64_t)self->state);
++			d295_hex("0297 ps rsn", (uint64_t)self->reason);
++		}
++	}
+ 	/* 0307: BEFORE assert, ungated armed snapshot (assert may b.ne to cold path) */
+ 	if (g_0306_armed) {
+ 		static uint64_t d307_n = 0;
