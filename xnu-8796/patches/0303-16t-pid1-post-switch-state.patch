@@ -9,7 +9,7 @@
 +		static uint64_t d303_n = 0;
 +		if (++d303_n <= 6) {
 +			kernel_debug_string_early("0297 inv ret");
-+			d295_hex("0297 ret ast", (uint64_t)current_processor()->ast);
++			d295_hex("0297 ret rsn", (uint64_t)self->reason);
 +			d295_hex("0297 ret lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
 +			d295_hex("0297 ret st", (uint64_t)self->state);
 +			d295_hex("0297 ret wr", (uint64_t)self->wait_result);
