@@ -1,0 +1,51 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -2969,15 +2969,20 @@
+ 	if (!g_0310_armed) {
+ 		return;
+ 	}
+-	/* 0311: keep armed=1, periodic q0 so it cannot be flushed out of the
+-	 * 40-row ring; q0 cur==q0 pid1 in any sample proves pid1 ran on CPU. */
+-	static uint64_t d311_q0_n = 0;
+-	uint64_t d311_seq = ++d311_q0_n;
+-	if (d311_seq > 8 && (d311_seq % 8) != 0) {
+-		return;
+-	}
+ 	uint64_t q0_pid1 = g_0310_pid1;
+ 	thread_t cur = current_thread_volatile();
++	/* 0312: pid1-ON-CPU-only. Only fire when the hardware current thread
++	 * (tpidr_el1) is pid1 itself, so every sample is the exact moment pid1
++	 * runs on CPU; 6-frame kernel stack backtrace shows where it executes. */
++	if (cur != (thread_t)(uintptr_t)q0_pid1) {
++		static uint64_t d312_hb = 0;
++		if ((++d312_hb % 64) == 0) {
++			kernel_debug_string_early("0297 hb");
++			d295_hex("0297 hb cur", (uint64_t)(uintptr_t)cur);
++			d295_hex("0297 hb pid1", q0_pid1);
++		}
++		return;
++	}
+ 	kernel_debug_string_early("0297 q0 post");
+ 	d295_hex("0297 q0 cur", (uint64_t)(uintptr_t)cur);
+ 	d295_hex("0297 q0 self", (uint64_t)(uintptr_t)self);
+@@ -2985,7 +2990,20 @@
+ 	d295_hex("0297 q0 pid1", q0_pid1);
+ 	d295_hex("0297 q0 st", (uint64_t)cur->state);
+ 	d295_hex("0297 q0 rsn", (uint64_t)cur->reason);
++	d295_hex("0297 q0 wr", (uint64_t)cur->wait_result);
++	d295_hex("0297 q0 pri", (uint64_t)cur->sched_pri);
+ 	d295_hex("0297 q0 lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++	{
++		uint64_t fp = (uint64_t)__builtin_frame_address(0);
++		int bi;
++		kernel_debug_string_early("0297 q0 bt");
++		for (bi = 0; bi < 6 && fp; bi++) {
++			d295_hex("0297 bt", *(volatile uint64_t *)(fp + 8));
++			uint64_t nxt = *(volatile uint64_t *)fp;
++			if (nxt <= fp || nxt > fp + 0x8000) break;
++			fp = nxt;
++		}
++	}
+ }
+ 
+ static boolean_t
