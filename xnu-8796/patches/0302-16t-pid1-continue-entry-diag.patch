@@ -1,0 +1,42 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3279,7 +3279,7 @@
+ 	/* 0297: pid1 saved-context PC dump (first instruction after switch-in) */
+ 	if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 		static uint64_t d297_saved_n = 0;
+-		if (++d297_saved_n <= 4) {
++		if (++d297_saved_n <= 2) {
+ 			uint64_t d297_ctx = *(volatile uint64_t *)((uintptr_t)thread + 0x158);
+ 			kernel_debug_string_early("0297 saved ctx");
+ 			d295_hex("0297 ctx", d297_ctx);
+@@ -4024,6 +4024,15 @@
+ 	thread_t        thread)
+ {
+ 	thread_t                self = current_thread();
++	/* 0302: pid1 earliest _thread_continue entry mark (own cap 8) */
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d302_tc0_n = 0;
++		if (++d302_tc0_n <= 8) {
++			kernel_debug_string_early("0297 tc0 enter");
++			d295_hex("0297 tc0 lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++			d295_hex("0297 tc0 cont", (uint64_t)(uintptr_t)self->continuation);
++		}
++	}
+ 	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 		static uint64_t d297_cont_n = 0;
+ 		if (++d297_cont_n <= 4) {
+@@ -4069,6 +4078,14 @@
+ #endif /* KASAN_TBI */
+ 
+ 
++	/* 0302: pid1 call_continuation high-cap mark (own cap 8) */
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d302_cc2_n = 0;
++		if (++d302_cc2_n <= 8) {
++			kernel_debug_string_early("0297 cc2 go");
++			d295_hex("0297 cc2 fn", (uint64_t)(uintptr_t)continuation);
++		}
++	}
+ 	call_continuation(continuation, parameter, self->wait_result, enable_interrupts);
+ 	/*NOTREACHED*/
+ }

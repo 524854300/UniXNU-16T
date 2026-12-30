@@ -1080,6 +1080,18 @@ jobs:
         #       0301 adds a pid1-only bounded 6-frame LR backtrace at thread_dispatch()
         #       entry (self == pid1, on pid1's OWN restored kernel stack), reusing
         #       "0297 " prefix + d295_hex. Single hunk in sched_prim.c, cap 4, pure diag.
+        # 0302: 0301 photo breakthrough = 0297 saved pc=fffffe000735df38 == _thread_continue
+        #       exact entry, saved fp=0 (fresh stack), 0297 p1cont=fffffe000736d794 ==
+        #       _task_wait_to_return exact entry, 0293 tcrw enter flags=3; BUT
+        #       _thread_continue "0297 cont enter", call_continuation "0298 cc enter",
+        #       _task_wait_to_return "0293 twtr enter" never appear (either pushed out
+        #       of the 40-row ring by repeated 7-row "0297 saved ctx" dumps, or pid1
+        #       does not advance into _thread_continue body / call_continuation).
+        #       0302: (1) de-frequency "0297 saved ctx" cap 4->2 to free window rows;
+        #       (2) pid1-only earliest _thread_continue entry mark "0297 tc0 enter/lr/cont"
+        #       (own cap 8) right after self=current_thread();
+        #       (3) pid1-only high-cap call_continuation mark "0297 cc2 go/fn" (own cap 8).
+        #       3 hunks in sched_prim.c, all "0297 " prefix, pure diag; no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1277,7 +1289,8 @@ jobs:
             0298-16t-pid1-focus-mode \
             0299-16t-pid1-focus-after-mount \
             0300-16t-pid1-cont-diag \
-            0301-16t-pid1-dispatch-bt
+            0301-16t-pid1-dispatch-bt \
+            0302-16t-pid1-continue-entry-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
