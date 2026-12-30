@@ -1,0 +1,36 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -4047,13 +4047,31 @@
+ 	processor_t     processor;
+ 	thread_t        new_thread;
+ 	spl_t           s;
+-	/* 0296: pid1 block-caller diag (LR reveals where pid1 executes & re-blocks) */
++	/* 0314: pid1-ON-CPU own-stack probe. thread_block_reason() is the ONLY
++	 * place where self==pid1 is provably executing on CPU; its return address
++	 * and 6-frame backtrace ARE pid1's own execution stack (unlike q0 which
++	 * only caught the incoming background thread). Periodic, never silent. */
+ 	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 		static uint64_t d296_blk_n = 0;
+-		if (++d296_blk_n <= 8) {
++		if (++d296_blk_n <= 8 || (d296_blk_n % 16) == 0) {
+ 			kernel_debug_string_early("0296 pid1 block");
+ 			d295_hex("0296 blk cont", (uint64_t)(uintptr_t)continuation);
+ 			d295_hex("0296 blk lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++			d295_hex("0296 blk st", (uint64_t)self->state);
++			d295_hex("0296 blk wr", (uint64_t)self->wait_result);
++			d295_hex("0296 blk rsn", (uint64_t)reason);
++			d295_hex("0296 blk pri", (uint64_t)self->sched_pri);
++			{
++				uint64_t fp = (uint64_t)__builtin_frame_address(0);
++				int bi;
++				kernel_debug_string_early("0296 blk bt");
++				for (bi = 0; bi < 6 && fp; bi++) {
++					d295_hex("0296 bt", *(volatile uint64_t *)(fp + 8));
++					uint64_t nxt = *(volatile uint64_t *)fp;
++					if (nxt <= fp || nxt > fp + 0x8000) break;
++					fp = nxt;
++				}
++			}
+ 		}
+ 	}
+ 
