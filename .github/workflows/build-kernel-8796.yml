@@ -1092,6 +1092,17 @@ jobs:
         #       (own cap 8) right after self=current_thread();
         #       (3) pid1-only high-cap call_continuation mark "0297 cc2 go/fn" (own cap 8).
         #       3 hunks in sched_prim.c, all "0297 " prefix, pure diag; no boot logic.
+        # 0303: 0302 photo = 0297 p1cont=fffffe000736d85c == _task_wait_to_return exact
+        #       entry (same fn as 0301's 0x736d794, shifted +0xc8 by 0302 marks),
+        #       0297 saved pc=fffffe000749f990 == _machine_switch_context+0x88; BUT
+        #       0297 tc0 enter / cc2 go / 0293 twtr enter / 0296 pid1 block / bsdinit_task
+        #       ALL absent: pid1 loops full-context resume -> thread_invoke tail ->
+        #       thread_dispatch, never advancing into _task_wait_to_return body.
+        #       0303: pid1-only post-switch-in state right after machine_switch_context()
+        #       returns in thread_invoke() (before thread_dispatch), dumps
+        #       current_processor()->ast (preempting AST), LR (thread_invoke caller),
+        #       self->state, self->wait_result, old thread (own cap 6). Single hunk in
+        #       sched_prim.c, "0297 " prefix, pure diag; no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1290,7 +1301,8 @@ jobs:
             0299-16t-pid1-focus-after-mount \
             0300-16t-pid1-cont-diag \
             0301-16t-pid1-dispatch-bt \
-            0302-16t-pid1-continue-entry-diag
+            0302-16t-pid1-continue-entry-diag \
+            0303-16t-pid1-post-switch-state
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

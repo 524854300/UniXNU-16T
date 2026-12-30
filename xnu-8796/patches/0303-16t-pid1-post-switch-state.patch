@@ -1,0 +1,21 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3308,6 +3308,18 @@
+ 	}
+ 	thread = machine_switch_context(self, continuation, thread);
+ 	assert(self == current_thread_volatile());
++	/* 0303: pid1 post-switch-in state in thread_invoke (before thread_dispatch) */
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d303_n = 0;
++		if (++d303_n <= 6) {
++			kernel_debug_string_early("0297 inv ret");
++			d295_hex("0297 ret ast", (uint64_t)current_processor()->ast);
++			d295_hex("0297 ret lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++			d295_hex("0297 ret st", (uint64_t)self->state);
++			d295_hex("0297 ret wr", (uint64_t)self->wait_result);
++			d295_hex("0297 ret old", (uint64_t)(uintptr_t)thread);
++		}
++	}
+ 	TLOG(1, "thread_invoke: returning machine_switch_context: self %p continuation %p thread %p\n", self, continuation, thread);
+ 
+ 	assert(continuation == NULL && self->continuation == NULL);
