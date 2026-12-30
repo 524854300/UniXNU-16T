@@ -1136,6 +1136,15 @@ jobs:
         #       (old)/g_0292_pid1_thread/self->state/self->reason ("0297 arm post"/
         #       "arm cur"/"arm self"/"arm old"/"arm pid1"/"arm st"/"arm rsn"), cap 6 ||
         #       n%8==0. 3 hunks in sched_prim.c, "0297 " prefix, pure diag; no boot logic.
+        # 0307: 0306 photo = decisive narrowing to assert cold path: armed flag set/
+        #       check same address (patch correct), yet ALL 7 armed snapshot marks absent;
+        #       disasm shows armed block sits AFTER assert(self==current_thread_volatile())
+        #       (0x735d9e0 cmp x8,x19; b.ne 0x735dc30 cold path -> thread_dispatch), so
+        #       self != current_thread_volatile() skips the entire post-assert observation.
+        #       0307: insert UNGATED armed snapshot BEFORE assert (does NOT clear armed),
+        #       fresh "0297 arm pre"/"ap cur"/"ap self"/"ap old"/"ap pid1"/"ap st"/"ap rsn"
+        #       tags; arm pre present + arm post absent proves assert cold path. 1 hunk in
+        #       sched_prim.c, "0297 " prefix, pure diag; no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1338,7 +1347,8 @@ jobs:
             0303-16t-pid1-post-switch-state \
             0304-16t-pid1-continuous-sample \
             0305-16t-pid1-post-path-periodic \
-            0306-16t-pid1-armed-window
+            0306-16t-pid1-armed-window \
+            0307-16t-pid1-arm-pre-assert
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

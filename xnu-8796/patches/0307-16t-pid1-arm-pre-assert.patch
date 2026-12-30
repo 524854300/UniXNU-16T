@@ -1,0 +1,22 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3310,6 +3310,19 @@
+ 		}
+ 	}
+ 	thread = machine_switch_context(self, continuation, thread);
++	/* 0307: BEFORE assert, ungated armed snapshot (assert may b.ne to cold path) */
++	if (g_0306_armed) {
++		static uint64_t d307_n = 0;
++		if (++d307_n <= 6 || (d307_n % 8) == 0) {
++			kernel_debug_string_early("0297 arm pre");
++			d295_hex("0297 ap cur", (uint64_t)(uintptr_t)current_thread_volatile());
++			d295_hex("0297 ap self", (uint64_t)(uintptr_t)self);
++			d295_hex("0297 ap old", (uint64_t)(uintptr_t)thread);
++			d295_hex("0297 ap pid1", (uint64_t)(uintptr_t)g_0292_pid1_thread);
++			d295_hex("0297 ap st", (uint64_t)self->state);
++			d295_hex("0297 ap rsn", (uint64_t)self->reason);
++		}
++	}
+ 	assert(self == current_thread_volatile());
+ 	/* 0306: ungated one-shot window snapshot after switch-in (no self==pid1 gate) */
+ 	if (g_0306_armed) {
