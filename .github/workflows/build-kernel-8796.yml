@@ -1115,6 +1115,16 @@ jobs:
         #       n%8==0) + "0297 ret csw" counter, so ANY photo shows pid1's live
         #       switch-in state, never silent. 2 hunks in sched_prim.c, "0297 " prefix,
         #       pure diag; no boot logic.
+        # 0305: 0304 photo = decisive narrowing: pre-switch-in marks (thread==pid1,
+        #       "0297 saved ctx"/"p1cont"/"0295 inv switch") fire continuously with
+        #       periodic sampling, so pid1 IS switched in repeatedly. But post-switch-in
+        #       hunk2 ("0297 inv ret"/"ret csw", self==pid1) and ALL continuation-stitch
+        #       marks ("0297 tc0 enter"/"cc2 go", "0298 ic enter", "0293 twtr enter"/
+        #       to_user, "0270 ast_user N") are absent -> pid1's post-switch-in path is
+        #       never observed. 0305: convert those post-path marks to never-silent
+        #       periodic sampling (<=cap || n%8==0) + tc0/cc2 state, so ANY photo shows
+        #       which path pid1 takes after switch-in. 4 hunks in sched_prim.c, "0297 "/
+        #       "0298 " prefix, pure diag; no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1315,7 +1325,8 @@ jobs:
             0301-16t-pid1-dispatch-bt \
             0302-16t-pid1-continue-entry-diag \
             0303-16t-pid1-post-switch-state \
-            0304-16t-pid1-continuous-sample
+            0304-16t-pid1-continuous-sample \
+            0305-16t-pid1-post-path-periodic
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
