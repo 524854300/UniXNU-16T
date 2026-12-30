@@ -1158,6 +1158,16 @@ jobs:
         #       reload after _Switch_context, tags "0297 ps post"/"ps cur"/"ps self"/
         #       "ps old"/"ps pid1"/"ps st"/"ps rsn" (cap 8||n%8==0, d308_n). 1 hunk in
         #       sched_prim.c, "0297 " prefix, pure diag; no boot logic.
+        # 0309: 0308 photo = first post-switch-in data ever ("0297 ps post" appeared,
+        #       barrier fixed x23 clobber; 0303..0307 root cause confirmed). But periodic
+        #       sampling caught background thread (ps cur=ps self=...fcc130 != pid1
+        #       ...fd4130); top "ps pid1=0" also shows [x27] of g_0292 clobbered. 0309:
+        #       pre-switch-in thread==pid1 saves pid1 ptr into fresh volatile g_0309_pid1
+        #       and sets fresh volatile g_0309_armed=1 (barrier); post-switch-in barrier
+        #       reloads global addresses, if armed -> clear + UNCAPPED pid1-only snapshot
+        #       "0297 p9 post"/"p9 cur"/"p9 self"/"p9 old"/"p9 pid1"/"p9 st"/"p9 rsn"/
+        #       "p9 lr" (p9 pid1 from g_0309_pid1, never stale [x27]). 3 hunks in
+        #       sched_prim.c, "0297 " prefix, pure diag; no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1362,7 +1372,8 @@ jobs:
             0305-16t-pid1-post-path-periodic \
             0306-16t-pid1-armed-window \
             0307-16t-pid1-arm-pre-assert \
-            0308-16t-pid1-post-switch-ungated
+            0308-16t-pid1-post-switch-ungated \
+            0309-16t-pid1-armed-reload
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

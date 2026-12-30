@@ -1,0 +1,43 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -2938,6 +2938,9 @@
+ extern uint64_t g_0292_pid1_thread;
+ /* 0306: one-shot arm flag set on pre-switch-in thread==pid1 */
+ static uint64_t g_0306_armed = 0;
++/* 0309: fresh volatile armed + pid1 pointer, reloaded after switch via barrier */
++static volatile uint64_t g_0309_armed = 0;
++static volatile uint64_t g_0309_pid1  = 0;
+ static void
+ d295_hex(const char *tag, uint64_t v)
+ {
+@@ -3304,6 +3307,9 @@
+ 	if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 		static uint64_t d300_n = 0;
+ 		g_0306_armed = 1;
++		g_0309_pid1 = (uint64_t)(uintptr_t)thread;
++		__asm__ volatile("" ::: "memory");
++		g_0309_armed = 1;
+ 		if (++d300_n <= 8 || (d300_n % 8) == 0) {
+ 			d295_hex("0297 p1cont", (uint64_t)(uintptr_t)thread->continuation);
+ 			d295_hex("0297 p1st", (uint64_t)thread->state);
+@@ -3325,6 +3331,20 @@
+ 			d295_hex("0297 ps st", (uint64_t)self->state);
+ 			d295_hex("0297 ps rsn", (uint64_t)self->reason);
+ 		}
++	}
++	/* 0309: pid1-only armed snapshot, global addresses reloaded after barrier */
++	__asm__ volatile("" ::: "memory");
++	if (g_0309_armed) {
++		g_0309_armed = 0;
++		uint64_t p9_pid1 = g_0309_pid1;
++		kernel_debug_string_early("0297 p9 post");
++		d295_hex("0297 p9 cur", (uint64_t)(uintptr_t)current_thread_volatile());
++		d295_hex("0297 p9 self", (uint64_t)(uintptr_t)self);
++		d295_hex("0297 p9 old", (uint64_t)(uintptr_t)thread);
++		d295_hex("0297 p9 pid1", p9_pid1);
++		d295_hex("0297 p9 st", (uint64_t)self->state);
++		d295_hex("0297 p9 rsn", (uint64_t)self->reason);
++		d295_hex("0297 p9 lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
+ 	}
+ 	/* 0307: BEFORE assert, ungated armed snapshot (assert may b.ne to cold path) */
+ 	if (g_0306_armed) {
