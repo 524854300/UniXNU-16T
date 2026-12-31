@@ -1,0 +1,40 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3373,6 +3373,37 @@
+ 			d295_hex("0297 p1rsn", (uint64_t)thread->reason);
+ 			d295_hex("0297 p1pri", (uint64_t)thread->sched_pri);
+ 		}
++		/* 0315: pid1's OWN kernel stack from its saved context. On the
++		 * pre-switch-in thread==pid1 path pid1's callee-saved context at
++		 * thread+0x158 holds x29(FP)@+0x50, x30(LR)@+0x58, SP@+0x60 from
++		 * the last time pid1 was preempted off CPU. Walking that FP chain
++		 * gives pid1's own execution stack, independent of q0's cur/old. */
++		{
++			static uint64_t d315_n = 0;
++			if (++d315_n <= 2 || (d315_n % 16) == 0) {
++				uint64_t d315_ctx = *(volatile uint64_t *)((uintptr_t)thread + 0x158);
++				kernel_debug_string_early("0315 p1 saved bt");
++				d295_hex("0315 ctx", d315_ctx);
++				if (d315_ctx) {
++					uint64_t d315_lr = *(volatile uint64_t *)(d315_ctx + 0x58);
++					uint64_t d315_fp = *(volatile uint64_t *)(d315_ctx + 0x50);
++					uint64_t d315_sp = *(volatile uint64_t *)(d315_ctx + 0x60);
++					d295_hex("0315 lr", d315_lr);
++					d295_hex("0315 fp", d315_fp);
++					d295_hex("0315 sp", d315_sp);
++					{
++						int d315_bi;
++						kernel_debug_string_early("0315 bt");
++						for (d315_bi = 0; d315_bi < 6 && d315_fp; d315_bi++) {
++							d295_hex("0315 frame", *(volatile uint64_t *)(d315_fp + 8));
++							uint64_t d315_nxt = *(volatile uint64_t *)d315_fp;
++							if (d315_nxt <= d315_fp || d315_nxt > d315_fp + 0x8000) break;
++							d315_fp = d315_nxt;
++						}
++					}
++				}
++			}
++		}
+ 	}
+ 	thread = machine_switch_context(self, continuation, thread);
+ 	/* 0308: UNGATED post-switch-in snapshot; _Switch_context clobbers x23/x27,

@@ -1216,6 +1216,17 @@ jobs:
         #       (capped <=8, silenced early). 0314: cap<=8 -> <=8||%16==0 (periodic),
         #       add 6-frame kernel stack backtrace "0296 blk bt"/"0296 bt" (pid1's OWN
         #       stack) + st/wr/rsn/pri. 1 hunk in sched_prim.c, "0296 " prefix, pure diag.
+        # 0315: 0314 screen still frozen at 0291 gate, NO "0296 pid1 block" / "0296 blk *"
+        #       at all -> pid1 never called thread_block_reason(self==pid1), so it is NOT
+        #       in a block/wake loop; switched off CPU by preemption/direct dispatch. TWO
+        #       first-ever new values (disasm against 0314): p1cont=0x736d760 (non-zero
+        #       first time) = _task_fatal_port_no_senders+0x44, and "0297 saved pc" (actually
+        #       saved LR x30 @ ctx+0x58) = 0x735e344 = _thread_run+0x3c. Disasm of
+        #       _Switch_context@0x749a240 proved layout at thread+0x158: x29(FP)@+0x50,
+        #       x30(LR)@+0x58, SP@+0x60. 0315 reads pid1's saved context on pre-switch-in
+        #       thread==pid1 path and walks saved FP chain 6 frames ("0315 p1 saved bt"/
+        #       "0315 ctx"/lr/fp/sp/bt/frame), = pid1's OWN kernel stack from last preemption,
+        #       independent of q0 cur/old. 1 hunk, "0315" prefix, pure diag, no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1426,7 +1437,8 @@ jobs:
             0311-16t-pid1-window-settle \
             0312-16t-pid1-run-backtrace \
             0313-16t-pid1-window-reconcile \
-            0314-16t-pid1-block-backtrace
+            0314-16t-pid1-block-backtrace \
+            0315-16t-pid1-saved-stack
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
