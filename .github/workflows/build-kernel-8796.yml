@@ -1227,6 +1227,21 @@ jobs:
         #       thread==pid1 path and walks saved FP chain 6 frames ("0315 p1 saved bt"/
         #       "0315 ctx"/lr/fp/sp/bt/frame), = pid1's OWN kernel stack from last preemption,
         #       independent of q0 cur/old. 1 hunk, "0315" prefix, pure diag, no boot logic.
+        # 0316: 0315 screen CONFIRMED 0315 kernel by two first-ever values:
+        #       p1cont=0x736e1c4=_task_wait_to_return+0x100 (the instruction right after
+        #       `bl _thread_block` at 0x736e1c0 -> pid1's continuation points to thread_block
+        #       RESUME inside task_wait_to_return, waiting on return-wait before `0293 twtr
+        #       to_user`/thread_bootstrap_return); saved pc (LR x30)=0x735e530=_thread_run+0xc4,
+        #       saved fp=0 (so 0315's FP-chain walk has no frames). Disasm of
+        #       _task_clear_return_wait@0x736de2c (flags=3): bit0 -> thread_wakeup_prim(task+0x70)
+        #       ONLY, bit1 -> clears t_returnwaitflags bit1, NEVER bit0; while
+        #       _task_wait_to_return@0x736e0c4 at 0x736e1d0 `tbnz w8,#0,0x736e17c` loops back
+        #       into waitq_assert_wait64 + thread_block() if bit0 still set. 0316 reads pid1's
+        #       own t_returnwaitflags (task+0x41e, uint8) + waitq word (task+0x70) + cont/st on
+        #       pre-switch-in thread==pid1 path via raw volatile offsets (no struct dependency),
+        #       periodic <=2||n%8==0 ("0316 pid1 rwf"/rwf/wq/cont/st). bit0 stuck=1 => root cause
+        #       = return-wait bit0 never cleared, pid1 loops in task_wait_to_return, no userland.
+        #       1 hunk, "0316" prefix, pure diag, no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1438,7 +1453,8 @@ jobs:
             0312-16t-pid1-run-backtrace \
             0313-16t-pid1-window-reconcile \
             0314-16t-pid1-block-backtrace \
-            0315-16t-pid1-saved-stack
+            0315-16t-pid1-saved-stack \
+            0316-16t-pid1-returnwait-flags
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

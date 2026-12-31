@@ -1,0 +1,26 @@
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3404,6 +3404,23 @@
+ 				}
+ 			}
+ 		}
++		/* 0316: pid1's own task return-wait flags on the pre-switch-in
++		 * thread==pid1 path. task_wait_to_return() resumes from thread_block()
++		 * at _task_wait_to_return+0x100 and loops back into thread_block() if
++		 * t_returnwaitflags bit0 is still set (ldrb [task,#0x41e]/tbnz #0).
++		 * task_clear_return_wait(flags=3) wakes pid1 but never clears bit0.
++		 * Raw volatile offsets avoid any struct-field dependency. */
++		{
++			static uint64_t d316_n = 0;
++			if (++d316_n <= 2 || (d316_n % 8) == 0) {
++				uintptr_t d316_task = (uintptr_t)get_threadtask(thread);
++				kernel_debug_string_early("0316 pid1 rwf");
++				d295_hex("0316 rwf", (uint64_t)*(volatile uint8_t *)(d316_task + 0x41e));
++				d295_hex("0316 wq", *(volatile uint64_t *)(d316_task + 0x70));
++				d295_hex("0316 cont", (uint64_t)(uintptr_t)thread->continuation);
++				d295_hex("0316 st", (uint64_t)thread->state);
++			}
++		}
+ 	}
+ 	thread = machine_switch_context(self, continuation, thread);
+ 	/* 0308: UNGATED post-switch-in snapshot; _Switch_context clobbers x23/x27,
