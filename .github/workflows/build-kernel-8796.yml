@@ -1281,6 +1281,14 @@ jobs:
         #       switches in)? 0320: pid1-only <=4 pre-stack_alloc_try snapshot (kstack/cont/st),
         #       "0320 p1 sa FAIL" inside the failure branch, and "0320 p1 sw" full-param switch-in
         #       snapshot (kstack/tcont/st/lr). 2 hunks, no control-flow change, pure diag.
+        # 0321: 0320 screen CONFIRMED 0320 kernel ("0318 tc lr"=_thread_continue+0x0=0x735e684)
+        #       and 0295 inv nostack/0295 inv switch/0295 sw cont/0297 saved ctx/p1cont=0 all
+        #       entered window, BUT ALL 10 "0320" lines were swallowed by serial drops (KB#
+        #       jumped f8->21(+41), 22->ab(+137), c6->ef(+41) ~219 lines lost). Disasm proved
+        #       "0320 p1 sw" is unconditional adjacent to "0295 sw cont" (no branch), so lines
+        #       were emitted but dropped. 0321: pack 2 values into ONE serial line via d321_line,
+        #       replacing 0320's 10 lines with 3 compact lines ("0321 ns" kstack:cont, "0321 sa
+        #       FAIL", "0321 sw" kstack:lr) to survive serial drops. 4 hunks, pure diag.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1497,7 +1505,8 @@ jobs:
             0317-16t-pid1-view-clear \
             0318-16t-pid1-view-clear2 \
             0319-16t-pid1-first-visible \
-            0320-16t-pid1-stack-alloc-diag
+            0320-16t-pid1-stack-alloc-diag \
+            0321-16t-pid1-compact-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

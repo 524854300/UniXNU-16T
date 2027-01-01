@@ -1,0 +1,70 @@
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index 91c4ca4..c515d6b 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -2959,6 +2959,22 @@ d295_hex(const char *tag, uint64_t v)
+ 	kernel_debug_string_early(buf);
+ }
+ 
++/* 0321: pack two 64-bit values into ONE serial line to survive serial drops */
++static void
++d321_line(const char *tag, uint64_t a, uint64_t b)
++{
++	char buf[80];
++	static const char hx[] = "0123456789abcdef";
++	unsigned int i = 0, k;
++	while (*tag && i < 24) buf[i++] = *tag++;
++	buf[i++] = '=';
++	for (k = 16; k > 0; k--) buf[i++] = hx[(a >> ((k - 1) * 4)) & 0xf];
++	buf[i++] = ':';
++	for (k = 16; k > 0; k--) buf[i++] = hx[(b >> ((k - 1) * 4)) & 0xf];
++	buf[i] = '\0';
++	kernel_debug_string_early(buf);
++}
++
+ /* 0310: noinline so its prologue adrp's the global page into a caller-saved
+  * register, never reusing thread_invoke's stale x23/x24/x25/x27 clobbered
+  * by _Switch_context. Prints the exact pid1 switch-in moment. */
+@@ -3251,20 +3267,17 @@ need_stack:
+ 				static uint64_t d295_ns_n = 0;
+ 				if (++d295_ns_n <= 4) kernel_debug_string_early("0295 inv nostack");
+ 			}
+-			/* 0320: pid1-only <=4 pre-stack_alloc_try snapshot (no control-flow change) */
++			/* 0321: pid1-only <=4 compact pre-stack_alloc_try line */
+ 			if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+-				static uint64_t d320_ns_n = 0;
+-				if (++d320_ns_n <= 4) {
+-					kernel_debug_string_early("0320 p1 ns pre");
+-					d295_hex("0320 ns kstack", (uint64_t)(uintptr_t)thread->kernel_stack);
+-					d295_hex("0320 ns cont", (uint64_t)(uintptr_t)thread->continuation);
+-					d295_hex("0320 ns st", (uint64_t)thread->state);
+-				}
++				static uint64_t d321_ns_n = 0;
++				if (++d321_ns_n <= 4)
++					d321_line("0321 ns", (uint64_t)(uintptr_t)thread->kernel_stack,
++					    (uint64_t)(uintptr_t)thread->continuation);
+ 			}
+ 			if (!stack_alloc_try(thread)) {
+ 				if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 					static uint64_t d320_saf_n = 0;
+-					if (++d320_saf_n <= 4) kernel_debug_string_early("0320 p1 sa FAIL");
++					if (++d320_saf_n <= 4) kernel_debug_string_early("0321 sa FAIL");
+ 				}
+ 				thread_unlock(thread);
+ 				thread_stack_enqueue(thread);
+@@ -3357,12 +3370,9 @@ need_stack:
+ 		if (++d295_sw_n <= 4) {
+ 			kernel_debug_string_early("0295 inv switch");
+ 			d295_hex("0295 sw cont", (uint64_t)(uintptr_t)continuation);
+-			/* 0320: pid1-only full-parameter switch-in snapshot (<=4) */
+-			kernel_debug_string_early("0320 p1 sw");
+-			d295_hex("0320 sw kstack", (uint64_t)(uintptr_t)thread->kernel_stack);
+-			d295_hex("0320 sw tcont", (uint64_t)(uintptr_t)thread->continuation);
+-			d295_hex("0320 sw st", (uint64_t)thread->state);
+-			d295_hex("0320 sw lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++			/* 0321: pid1-only compact switch-in line (kstack:lr) */
++			d321_line("0321 sw", (uint64_t)(uintptr_t)thread->kernel_stack,
++			    (uint64_t)(uintptr_t)__builtin_return_address(0));
+ 		}
+ 	}
+ 	/* 0297: pid1 saved-context PC dump (first instruction after switch-in) */
