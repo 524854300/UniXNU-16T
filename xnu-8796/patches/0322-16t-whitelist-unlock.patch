@@ -1,0 +1,50 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+index 3012a04..14add39 100644
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -812,7 +812,8 @@ kernel_debug_string_early(const char *message)
+ 			"0252 KB#", "0255 ", "0263 ", "0264 ", "0265 ",
+ 			"0269 ", "0270 ", "0276 ", "pb 0283",
+ 			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
+-			"0295 inv switch", "0295 sw cont", "0295 inv nostack"
++			"0295 inv switch", "0295 sw cont", "0295 inv nostack",
++			"0322 "
+ 		};
+ 		extern int cepheus_ufs_diag_quiet;
+ 		const char *d298_m = message ? message : "";
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index c515d6b..03adf82 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3267,17 +3267,17 @@ need_stack:
+ 				static uint64_t d295_ns_n = 0;
+ 				if (++d295_ns_n <= 4) kernel_debug_string_early("0295 inv nostack");
+ 			}
+-			/* 0321: pid1-only <=4 compact pre-stack_alloc_try line */
++			/* 0322: pid1-only <=4 compact pre-stack_alloc_try line (whitelisted) */
+ 			if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 				static uint64_t d321_ns_n = 0;
+ 				if (++d321_ns_n <= 4)
+-					d321_line("0321 ns", (uint64_t)(uintptr_t)thread->kernel_stack,
++					d321_line("0322 ns", (uint64_t)(uintptr_t)thread->kernel_stack,
+ 					    (uint64_t)(uintptr_t)thread->continuation);
+ 			}
+ 			if (!stack_alloc_try(thread)) {
+ 				if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 					static uint64_t d320_saf_n = 0;
+-					if (++d320_saf_n <= 4) kernel_debug_string_early("0321 sa FAIL");
++					if (++d320_saf_n <= 4) kernel_debug_string_early("0322 sa FAIL");
+ 				}
+ 				thread_unlock(thread);
+ 				thread_stack_enqueue(thread);
+@@ -3370,8 +3370,8 @@ need_stack:
+ 		if (++d295_sw_n <= 4) {
+ 			kernel_debug_string_early("0295 inv switch");
+ 			d295_hex("0295 sw cont", (uint64_t)(uintptr_t)continuation);
+-			/* 0321: pid1-only compact switch-in line (kstack:lr) */
+-			d321_line("0321 sw", (uint64_t)(uintptr_t)thread->kernel_stack,
++			/* 0322: pid1-only compact switch-in line (kstack:lr, whitelisted) */
++			d321_line("0322 sw", (uint64_t)(uintptr_t)thread->kernel_stack,
+ 			    (uint64_t)(uintptr_t)__builtin_return_address(0));
+ 		}
+ 	}

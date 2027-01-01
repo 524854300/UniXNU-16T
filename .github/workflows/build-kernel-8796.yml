@@ -1289,6 +1289,16 @@ jobs:
         #       were emitted but dropped. 0321: pack 2 values into ONE serial line via d321_line,
         #       replacing 0320's 10 lines with 3 compact lines ("0321 ns" kstack:cont, "0321 sa
         #       FAIL", "0321 sw" kstack:lr) to survive serial drops. 4 hunks, pure diag.
+        # 0322: 0321 screen CONFIRMED 0321 kernel ("0318 tc lr"=_thread_continue+0x0=0x735e624)
+        #       and 0295 inv nostack/0295 inv switch/0295 sw cont entered window, BUT all 3
+        #       "0321" compact lines still absent. ROOT CAUSE FOUND in bsd/kern/kdebug.c:
+        #       the 0298 pid1-focus whitelist d298_ok[] (active after 0264 sets
+        #       cepheus_ufs_diag_quiet=1 on root mount) has NO "0321 " prefix, so
+        #       kernel_debug_string_early() returns early and drops 0320/0321 lines entirely
+        #       (not serial drops; old anchors share the same <=4 block & are whitelisted).
+        #       0322: add "0322 " to d298_ok[] and rename the 3 compact lines to "0322 "
+        #       prefix -> whitelist unlock delivers kstack:cont / sa FAIL / kstack:lr.
+        #       2 files, 6 hunks, pure diag, no boot logic change.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1506,7 +1516,8 @@ jobs:
             0318-16t-pid1-view-clear2 \
             0319-16t-pid1-first-visible \
             0320-16t-pid1-stack-alloc-diag \
-            0321-16t-pid1-compact-diag
+            0321-16t-pid1-compact-diag \
+            0322-16t-whitelist-unlock
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
