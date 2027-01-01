@@ -1259,6 +1259,18 @@ jobs:
         #       + 1 unconditional low-freq "0318 tc any"/self/lr mark at thread_continue() entry
         #       (any thread) to settle whether _thread_continue is ever called and what self is.
         #       10 hunks, integer literals + 3 debug strings only, no boot logic.
+        # 0319: 0318 screen CONFIRMED 0318 kernel ("0318 tc any"=1, self=0xfffffe2b9a74430
+        #       != pid1 0xfffffe2b9a8b9820, lr=_thread_continue+0x0) and PROVED view-clear
+        #       worked (40-row window clean, full boot spine visible: 0255 after vfs_mountroot
+        #       -> 0276 pid1 thread/task/proc -> 0293 tcrw flags=3 rwf=3 -> 0270 bsd_utaskbootstrap
+        #       done -> 0270 vm_pageout enter -> 0295 inv switch). Disasm of task_clear_return_wait
+        #       confirmed "0293 tcrw rwf" reads ldrb [x19,#0x41e] = same byte as 0316, and
+        #       flags=3 clears bit1 only, never bit0. Side effect: 0318 also silenced pid1's OWN
+        #       path milestones (pure %512/%8), so tc0 enter/cc2 go/p1cont/saved ctx/rwf all
+        #       stayed dark. 0319: restore FIRST-N visibility ONLY on pid1-exclusive gates
+        #       (saved ctx/p1cont/rwf <=2||%512, tc0 enter/cc2 go <=4||%64) + version literal
+        #       "0319 p1 view"; keep global/gated flood blocks low-freq (q0 %64, hb %64, ps post
+        #       %512, 0315 bt %512, pid1 block %16) so no flood. 5 hunks, pure diag, no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1473,7 +1485,8 @@ jobs:
             0315-16t-pid1-saved-stack \
             0316-16t-pid1-returnwait-flags \
             0317-16t-pid1-view-clear \
-            0318-16t-pid1-view-clear2
+            0318-16t-pid1-view-clear2 \
+            0319-16t-pid1-first-visible
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

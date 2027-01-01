@@ -1,0 +1,51 @@
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index a922d5a..0d1f5a9 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3348,7 +3348,7 @@ need_stack:
+ 	/* 0297: pid1 saved-context PC dump (first instruction after switch-in) */
+ 	if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 		static uint64_t d297_saved_n = 0;
+-		if ((++d297_saved_n % 512) == 0) {
++		if (++d297_saved_n <= 2 || (d297_saved_n % 512) == 0) {
+ 			uint64_t d297_ctx = *(volatile uint64_t *)((uintptr_t)thread + 0x158);
+ 			kernel_debug_string_early("0297 saved ctx");
+ 			d295_hex("0297 ctx", d297_ctx);
+@@ -3369,7 +3369,7 @@ need_stack:
+ 		g_0310_pid1 = (uint64_t)(uintptr_t)thread;
+ 		__asm__ volatile("" ::: "memory");
+ 		g_0310_armed = 1;
+-		if ((++d300_n % 512) == 0) {
++		if (++d300_n <= 2 || (d300_n % 512) == 0) {
+ 			d295_hex("0297 p1cont", (uint64_t)(uintptr_t)thread->continuation);
+ 			d295_hex("0297 p1st", (uint64_t)thread->state);
+ 			d295_hex("0297 p1wr", (uint64_t)thread->wait_result);
+@@ -3415,7 +3415,7 @@ need_stack:
+ 		 * Raw volatile offsets avoid any struct-field dependency. */
+ 		{
+ 			static uint64_t d316_n = 0;
+-			if ((++d316_n % 512) == 0) {
++			if (++d316_n <= 2 || (d316_n % 512) == 0) {
+ 				uintptr_t d316_task = (uintptr_t)get_threadtask(thread);
+ 				kernel_debug_string_early("0316 pid1 rwf");
+ 				d295_hex("0316 rwf", (uint64_t)*(volatile uint8_t *)(d316_task + 0x41e));
+@@ -4278,8 +4278,8 @@ thread_continue(
+ 	/* 0302: pid1 earliest _thread_continue entry mark (own cap 8) */
+ 	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 		static uint64_t d302_tc0_n = 0;
+-		if ((++d302_tc0_n % 8) == 0) {
+-			kernel_debug_string_early("0317 view clear");
++		if (++d302_tc0_n <= 4 || (d302_tc0_n % 64) == 0) {
++			kernel_debug_string_early("0319 p1 view");
+ 			kernel_debug_string_early("0297 tc0 enter");
+ 			d295_hex("0297 tc0 lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
+ 			d295_hex("0297 tc0 cont", (uint64_t)(uintptr_t)self->continuation);
+@@ -4342,7 +4342,7 @@ thread_continue(
+ 	/* 0302: pid1 call_continuation high-cap mark (own cap 8) */
+ 	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 		static uint64_t d302_cc2_n = 0;
+-		if ((++d302_cc2_n % 8) == 0) {
++		if (++d302_cc2_n <= 4 || (d302_cc2_n % 64) == 0) {
+ 			kernel_debug_string_early("0297 cc2 go");
+ 			d295_hex("0297 cc2 fn", (uint64_t)(uintptr_t)continuation);
+ 			d295_hex("0297 cc2 st", (uint64_t)self->state);
