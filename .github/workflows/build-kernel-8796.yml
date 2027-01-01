@@ -1271,6 +1271,16 @@ jobs:
         #       (saved ctx/p1cont/rwf <=2||%512, tc0 enter/cc2 go <=4||%64) + version literal
         #       "0319 p1 view"; keep global/gated flood blocks low-freq (q0 %64, hb %64, ps post
         #       %512, 0315 bt %512, pid1 block %16) so no flood. 5 hunks, pure diag, no boot logic.
+        # 0320: 0319 screen CONFIRMED 0319 kernel ("0318 tc lr"=_thread_continue+0x0=0x735e5a0)
+        #       and pid1 first-N gates FINALLY entered window: "0297 saved ctx"/ctx/saved pc
+        #       (0xfffffe000874a990 seg=OUT)/fp/sp, "0297 p1cont=0"/p1st=4/plr=0, and FIRST-EVER
+        #       "0295 inv nostack" (pid1 kernel_stack=0 -> stack_alloc_try path). Yet pid1's
+        #       "0319 p1 view"/tc0 enter/cc2 go/0293 twtr (all <=4||%64 first-N on fresh kernel)
+        #       STILL never appeared -> pid1 never reached _thread_continue. Decisive question:
+        #       does stack_alloc_try succeed or fail (fail -> thread_stack_enqueue, pid1 never
+        #       switches in)? 0320: pid1-only <=4 pre-stack_alloc_try snapshot (kstack/cont/st),
+        #       "0320 p1 sa FAIL" inside the failure branch, and "0320 p1 sw" full-param switch-in
+        #       snapshot (kstack/tcont/st/lr). 2 hunks, no control-flow change, pure diag.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1486,7 +1496,8 @@ jobs:
             0316-16t-pid1-returnwait-flags \
             0317-16t-pid1-view-clear \
             0318-16t-pid1-view-clear2 \
-            0319-16t-pid1-first-visible
+            0319-16t-pid1-first-visible \
+            0320-16t-pid1-stack-alloc-diag
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
