@@ -1,0 +1,37 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+index 14add39..c4ab762 100644
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -813,7 +813,7 @@ kernel_debug_string_early(const char *message)
+ 			"0269 ", "0270 ", "0276 ", "pb 0283",
+ 			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
+ 			"0295 inv switch", "0295 sw cont", "0295 inv nostack",
+-			"0322 "
++			"0322 ", "0323 "
+ 		};
+ 		extern int cepheus_ufs_diag_quiet;
+ 		const char *d298_m = message ? message : "";
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index 03adf82..3fb5673 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3456,6 +3456,19 @@ need_stack:
+ 		}
+ 	}
+ 	thread = machine_switch_context(self, continuation, thread);
++	/* 0323: pid1's FIRST instruction after _Switch_context ret. If pid1's
++	 * context LR was stitched to _thread_continue, 'lr' here would be inside
++	 * machine_switch_context+0x88 -> thread_invoke (NOT _thread_continue).
++	 * Proves pid1 returns to thread_invoke post-switch, skipping _thread_continue. */
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d323_n = 0;
++		if (++d323_n <= 4) {
++			d321_line("0323 post", (uint64_t)(uintptr_t)self,
++			    (uint64_t)(uintptr_t)__builtin_return_address(0));
++			d321_line("0323 cur", (uint64_t)(uintptr_t)current_thread_volatile(),
++			    (uint64_t)(uintptr_t)thread);
++		}
++	}
+ 	/* 0308: UNGATED post-switch-in snapshot; _Switch_context clobbers x23/x27,
+ 	 * so force global address reload via memory barrier, no cached gate. */
+ 	__asm__ volatile("" ::: "memory");

@@ -1299,6 +1299,20 @@ jobs:
         #       0322: add "0322 " to d298_ok[] and rename the 3 compact lines to "0322 "
         #       prefix -> whitelist unlock delivers kstack:cont / sa FAIL / kstack:lr.
         #       2 files, 6 hunks, pure diag, no boot logic change.
+        # 0323: 0322 screen CONFIRMED 0322 kernel (whitelist unlock worked; "0322 ns" and
+        #       "0322 sw" entered window). DECISIVE: "0322 ns=0:0xfffffe000736e450" proves
+        #       pid1 thread->continuation=_task_wait_to_return+0x0 (correct) AND kernel_stack=0
+        #       at need_stack; "0322 sw=0xfffffe8ff0b00000:0xfffffe000735bf48" proves
+        #       stack_alloc_try succeeded (kstack now non-zero, lr=_thread_block_reason+0x124)
+        #       and no "0322 sa FAIL". Yet "0297 saved pc"=_machine_switch_context+0x88 (the
+        #       '_Switch_context' return point), NOT _thread_continue; disasm of _Switch_context
+        #       shows it 'ret's to new-context LR, so pid1's saved LR was never stitched to
+        #       _thread_continue (pid1 entered via full-context-save, not stack handoff).
+        #       All whitelisted _thread_continue/twtr marks absent -> pid1 never ran its
+        #       continuation. 0323: whitelist "0323 " + pid1 post-machine_switch_context
+        #       compact landing proof ("0323 post" self:lr, "0323 cur" current:old) to prove
+        #       pid1 returns into thread_invoke post-switch, skipping _thread_continue.
+        #       2 files, 4 hunks, pure diag, no boot logic change.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1517,7 +1531,8 @@ jobs:
             0319-16t-pid1-first-visible \
             0320-16t-pid1-stack-alloc-diag \
             0321-16t-pid1-compact-diag \
-            0322-16t-whitelist-unlock
+            0322-16t-whitelist-unlock \
+            0323-16t-post-switch-verify
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
