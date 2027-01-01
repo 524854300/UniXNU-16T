@@ -1321,6 +1321,16 @@ jobs:
         #       "0324 cur" current:thread / "0324 lr" / "0324 self" (<=8) to definitively
         #       prove whether pid1 lands in thread_invoke post-switch. 2 files, 4 hunks,
         #       pure diag, no boot logic change.
+        # 0325: 0324 screen DECISIVE — "0324 cur=fffffe1b336ec10:fffffe1b3394c30" (current
+        #       =vm_pageout, thread-return=old=pid1), "0324 self"=vm_pageout, "0324 lr"=
+        #       _thread_block_reason+0x11c. Disasm _machine_switch_context shows return x0
+        #       =old=incoming self, and _Switch_context overwrites x19(self) with new-thread
+        #       regs. So this frame is pid1 PARKING as outgoing self, switching IN vm_pageout:
+        #       pid1 never stitch-entered _thread_continue as incoming thread. 0325:
+        #       whitelist "0325 " + pre-machine_switch_context pid1 snapshot (self:thread,
+        #       continuation, thread->continuation, thread->kernel_stack) to confirm pid1's
+        #       role and whether continuation is NULL (full-context-save) before clobber.
+        #       2 files, 4 hunks, pure diag, no boot logic change.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1541,7 +1551,8 @@ jobs:
             0321-16t-pid1-compact-diag \
             0322-16t-whitelist-unlock \
             0323-16t-post-switch-verify \
-            0324-16t-current-thread-gate
+            0324-16t-current-thread-gate \
+            0325-16t-pre-switch-pid1
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

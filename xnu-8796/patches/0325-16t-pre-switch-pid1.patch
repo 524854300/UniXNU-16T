@@ -1,0 +1,40 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+index fe4dbbb..ca1d606 100644
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -813,7 +813,7 @@ kernel_debug_string_early(const char *message)
+ 			"0269 ", "0270 ", "0276 ", "pb 0283",
+ 			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
+ 			"0295 inv switch", "0295 sw cont", "0295 inv nostack",
+-			"0322 ", "0323 ", "0324 "
++			"0322 ", "0323 ", "0324 ", "0325 "
+ 		};
+ 		extern int cepheus_ufs_diag_quiet;
+ 		const char *d298_m = message ? message : "";
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index 19abef2..7b6f1c0 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3455,6 +3455,22 @@ need_stack:
+ 			}
+ 		}
+ 	}
++	/* 0325: pid1 role BEFORE _Switch_context clobbers x19/self. Tells whether
++	 * pid1 is the outgoing self (parking) or incoming thread, and whether the
++	 * continuation passed to _Switch_context is NULL (full-context-save) or
++	 * stitched to _thread_continue (stack handoff). */
++	if (g_0292_pid1_thread &&
++	    (thread == (thread_t)(uintptr_t)g_0292_pid1_thread ||
++	     self == (thread_t)(uintptr_t)g_0292_pid1_thread)) {
++		static uint64_t d325_n = 0;
++		if (++d325_n <= 8) {
++			d321_line("0325 pre", (uint64_t)(uintptr_t)self,
++			    (uint64_t)(uintptr_t)thread);
++			d295_hex("0325 cont", (uint64_t)(uintptr_t)continuation);
++			d295_hex("0325 tcont", (uint64_t)(uintptr_t)thread->continuation);
++			d295_hex("0325 kst", (uint64_t)(uintptr_t)thread->kernel_stack);
++		}
++	}
+ 	thread = machine_switch_context(self, continuation, thread);
+ 	/* 0323: pid1's FIRST instruction after _Switch_context ret. If pid1's
+ 	 * context LR was stitched to _thread_continue, 'lr' here would be inside
