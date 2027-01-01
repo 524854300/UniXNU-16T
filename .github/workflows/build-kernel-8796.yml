@@ -1313,6 +1313,14 @@ jobs:
         #       compact landing proof ("0323 post" self:lr, "0323 cur" current:old) to prove
         #       pid1 returns into thread_invoke post-switch, skipping _thread_continue.
         #       2 files, 4 hunks, pure diag, no boot logic change.
+        # 0324: 0323 screen ends at "0322 ns" with "0323 post"/"0323 cur" absent; disasm
+        #       shows 0323 gate used cmp x8,x19 (self = incoming vm_pageout, restored by
+        #       _Switch_context) and lacked a memory barrier to reload g_0292_pid1_thread.
+        #       0324: whitelist "0324 " + post-machine_switch_context gate on
+        #       current_thread_volatile() (tpidr_el1) with memory barrier, emitting
+        #       "0324 cur" current:thread / "0324 lr" / "0324 self" (<=8) to definitively
+        #       prove whether pid1 lands in thread_invoke post-switch. 2 files, 4 hunks,
+        #       pure diag, no boot logic change.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1532,7 +1540,8 @@ jobs:
             0320-16t-pid1-stack-alloc-diag \
             0321-16t-pid1-compact-diag \
             0322-16t-whitelist-unlock \
-            0323-16t-post-switch-verify
+            0323-16t-post-switch-verify \
+            0324-16t-current-thread-gate
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

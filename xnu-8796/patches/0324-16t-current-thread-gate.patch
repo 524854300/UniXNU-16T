@@ -1,0 +1,43 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+index c4ab762..fe4dbbb 100644
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -813,7 +813,7 @@ kernel_debug_string_early(const char *message)
+ 			"0269 ", "0270 ", "0276 ", "pb 0283",
+ 			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
+ 			"0295 inv switch", "0295 sw cont", "0295 inv nostack",
+-			"0322 ", "0323 "
++			"0322 ", "0323 ", "0324 "
+ 		};
+ 		extern int cepheus_ufs_diag_quiet;
+ 		const char *d298_m = message ? message : "";
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index 3fb5673..19abef2 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3469,6 +3469,25 @@ need_stack:
+ 			    (uint64_t)(uintptr_t)thread);
+ 		}
+ 	}
++	/* 0324: authoritative post-switch-in gate. _Switch_context restores new-thread
++	 * registers (incl. x19/self) and clobbers x23/x27, so force a global reload via
++	 * memory barrier and judge 'who is running now' from tpidr_el1 (current_thread),
++	 * NOT from stale self/x19. Fires if pid1 is now current OR was just switched in. */
++	__asm__ volatile("" ::: "memory");
++	{
++		thread_t d324_cur = current_thread_volatile();
++		uint64_t d324_p1 = g_0292_pid1_thread;
++		if (d324_p1 && (d324_cur == (thread_t)(uintptr_t)d324_p1 ||
++		    thread == (thread_t)(uintptr_t)d324_p1)) {
++			static uint64_t d324_n = 0;
++			if (++d324_n <= 8) {
++				d321_line("0324 cur", (uint64_t)(uintptr_t)d324_cur,
++				    (uint64_t)(uintptr_t)thread);
++				d295_hex("0324 lr", (uint64_t)(uintptr_t)__builtin_return_address(0));
++				d295_hex("0324 self", (uint64_t)(uintptr_t)self);
++			}
++		}
++	}
+ 	/* 0308: UNGATED post-switch-in snapshot; _Switch_context clobbers x23/x27,
+ 	 * so force global address reload via memory barrier, no cached gate. */
+ 	__asm__ volatile("" ::: "memory");
