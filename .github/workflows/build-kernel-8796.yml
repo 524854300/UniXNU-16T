@@ -1251,6 +1251,14 @@ jobs:
         #       0317 = SUBTRACTION: drop 7 flood blocks to %512 (q0 %64, hb %64), leaving the real
         #       pid1 execution-path milestones unflooded + 1 version literal "0317 view clear".
         #       8 hunks, integer literals + 1 debug string only, no boot logic.
+        # 0318: 0317 screen CONFIRMED 0317 kernel (p1cont=0x736e168=_task_wait_to_return+0x0,
+        #       0316 was 0x736e13c). 0317 SUBTRACTION worked (0297 hb gone, q0 1 group) but the
+        #       boot-early <=2 unconditional triggers (q0 16 rows + saved ctx 5 + p1* 6) still
+        #       flood the 40-row window, washing out pid1's real path (tc0 enter/cc2 go/twtr to_user/
+        #       ast_user). 0318: remove ALL <=2/<=8 unconditional triggers (pure %64/%512/%8/%16),
+        #       + 1 unconditional low-freq "0318 tc any"/self/lr mark at thread_continue() entry
+        #       (any thread) to settle whether _thread_continue is ever called and what self is.
+        #       10 hunks, integer literals + 3 debug strings only, no boot logic.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1464,7 +1472,8 @@ jobs:
             0314-16t-pid1-block-backtrace \
             0315-16t-pid1-saved-stack \
             0316-16t-pid1-returnwait-flags \
-            0317-16t-pid1-view-clear
+            0317-16t-pid1-view-clear \
+            0318-16t-pid1-view-clear2
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
