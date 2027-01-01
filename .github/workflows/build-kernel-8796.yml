@@ -1331,6 +1331,18 @@ jobs:
         #       continuation, thread->continuation, thread->kernel_stack) to confirm pid1's
         #       role and whether continuation is NULL (full-context-save) before clobber.
         #       2 files, 4 hunks, pure diag, no boot logic change.
+        # 0326: 0325 screen DECISIVE BREAKTHROUGH — "0297 saved pc=fffffe000735e74c=
+        #       _thread_continue+0x0" (0325-only addr), "0297 plcont=_task_wait_to_return+0x0",
+        #       "0297 saved fp=0/sp=ctx" -> pid1 saved context LR FIRST stitched to
+        #       _thread_continue (0322/0324 were _machine_switch_context+0x88 unstitched);
+        #       "0325 pre" (self:thread) 2nd value恒=pid1 -> pid1 IS incoming new thread;
+        #       "0293 tcrw enter/flags=3/rwf=3" -> task_clear_return_wait woke pid1 return-wait
+        #       (prev frozen rwf=0); "0270 after act_set_astbsd/lpc_task_enable" in window.
+        #       Yet 0297 tc0/0297 cont/0298 cc/0293 twtr (all whitelisted cap4) absent —
+        #       need high-cap pid1 hit mark to prove pid1 actually executes _thread_continue
+        #       ->call_continuation(_task_wait_to_return). 0326: whitelist "0326 " + pid1
+        #       "0326 tc hit"(self:continuation) & "0326 cc go"(continuation:lr) cap16 in
+        #       _thread_continue. 2 files, 6 hunks, pure diag, no boot logic change.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1552,7 +1564,8 @@ jobs:
             0322-16t-whitelist-unlock \
             0323-16t-post-switch-verify \
             0324-16t-current-thread-gate \
-            0325-16t-pre-switch-pid1
+            0325-16t-pre-switch-pid1 \
+            0326-16t-thread-continue-hit
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

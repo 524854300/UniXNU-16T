@@ -1,0 +1,48 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+index ca1d606..d920d83 100644
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -813,7 +813,7 @@ kernel_debug_string_early(const char *message)
+ 			"0269 ", "0270 ", "0276 ", "pb 0283",
+ 			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
+ 			"0295 inv switch", "0295 sw cont", "0295 inv nostack",
+-			"0322 ", "0323 ", "0324 ", "0325 "
++			"0322 ", "0323 ", "0324 ", "0325 ", "0326 "
+ 		};
+ 		extern int cepheus_ufs_diag_quiet;
+ 		const char *d298_m = message ? message : "";
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index 7b6f1c0..64c583b 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -4379,6 +4379,16 @@ thread_continue(
+ 
+ 	continuation = self->continuation;
+ 	parameter = self->parameter;
++	/* 0326: pid1 _thread_continue hit, high cap 16 (0297/0298 cap4 too
++	 * short, gets flushed by 40-line ring). Proves pid1 actually executes
++	 * _thread_continue after LR stitch to _thread_continue+0x0. */
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d326_tc_n = 0;
++		if (++d326_tc_n <= 16) {
++			d321_line("0326 tc hit", (uint64_t)(uintptr_t)self,
++			    (uint64_t)(uintptr_t)continuation);
++		}
++	}
+ 
+ 	assert(continuation != NULL);
+ 
+@@ -4426,6 +4436,13 @@ thread_continue(
+ 			d295_hex("0297 cc2 st", (uint64_t)self->state);
+ 		}
+ 	}
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d326_cc_n = 0;
++		if (++d326_cc_n <= 16) {
++			d321_line("0326 cc go", (uint64_t)(uintptr_t)continuation,
++			    (uint64_t)(uintptr_t)__builtin_return_address(0));
++		}
++	}
+ 	call_continuation(continuation, parameter, self->wait_result, enable_interrupts);
+ 	/*NOTREACHED*/
+ }
