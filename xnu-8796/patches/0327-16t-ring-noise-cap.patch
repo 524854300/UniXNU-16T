@@ -1,0 +1,61 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+index d920d83..dd9830a 100644
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -813,7 +813,7 @@ kernel_debug_string_early(const char *message)
+ 			"0269 ", "0270 ", "0276 ", "pb 0283",
+ 			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
+ 			"0295 inv switch", "0295 sw cont", "0295 inv nostack",
+-			"0322 ", "0323 ", "0324 ", "0325 ", "0326 "
++			"0322 ", "0323 ", "0324 ", "0325 ", "0326 ", "0327 "
+ 		};
+ 		extern int cepheus_ufs_diag_quiet;
+ 		const char *d298_m = message ? message : "";
+@@ -830,6 +830,27 @@ kernel_debug_string_early(const char *message)
+ 			return;
+ 		}
+ 	}
++	/* 0327: cap high-frequency switcher (non-pid1) lines so the 40-row
++	 * ring reserves room for pid1's _thread_continue / call_continuation
++	 * hits. Pure diag: no boot logic changed. */
++	{
++		static const char *const d327_noisy[] = {
++			"0295 sw cont", "0322 sw", "0324 cur", "0324 lr",
++			"0324 self", "0325 pre", "0325 cont", "0325 tcont",
++			"0325 kst"
++		};
++		static uint32_t d327_cnt[sizeof(d327_noisy) / sizeof(d327_noisy[0])];
++		const char *d327_m = message ? message : "";
++		unsigned int d327_i;
++		for (d327_i = 0; d327_i < sizeof(d327_noisy) / sizeof(d327_noisy[0]); d327_i++) {
++			const char *p = d327_noisy[d327_i], *q = d327_m;
++			while (*p && *q && *p == *q) { p++; q++; }
++			if (!*p) {
++				if (++d327_cnt[d327_i] > 6) return;
++				break;
++			}
++		}
++	}
+ 	uintptr_t a[4] = { 0 };
+ 	strncpy((char *)a, message, sizeof(a));
+ 	KERNEL_DEBUG_EARLY(TRACE_INFO_STRING, a[0], a[1], a[2], a[3]);
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index 64c583b..6e6617f 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -4389,6 +4389,15 @@ thread_continue(
+ 			    (uint64_t)(uintptr_t)continuation);
+ 		}
+ 	}
++	/* 0327: pid1 _thread_continue landed (version stamp + proof); high cap
++	 * 16, noise-capped so it survives the 40-row ring. */
++	if (g_0292_pid1_thread && self == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d327_tc_n = 0;
++		if (++d327_tc_n <= 16) {
++			d321_line("0327 tc landed", (uint64_t)(uintptr_t)self,
++			    (uint64_t)(uintptr_t)continuation);
++		}
++	}
+ 
+ 	assert(continuation != NULL);
+ 

@@ -1343,6 +1343,14 @@ jobs:
         #       ->call_continuation(_task_wait_to_return). 0326: whitelist "0326 " + pid1
         #       "0326 tc hit"(self:continuation) & "0326 cc go"(continuation:lr) cap16 in
         #       _thread_continue. 2 files, 6 hunks, pure diag, no boot logic change.
+        # 0327: 0326 screen version-stamped 0326 ("0297 p1cont=fffffe000736e5ec=_task_wait_to_return+0x0",
+        #       "0295 sw cont=fffffe00073d9448=_vm_swapfile_gc_thread+0x0" 0326-only addrs).
+        #       "0297 saved pc=_thread_continue+0x0" (stitched) + "0293 tcrw rwf=3" persist, but
+        #       "0326 tc hit"/"0326 cc go" absent; disasm _thread_continue confirms gate & whitelist
+        #       correct -> 40-row ring truncated at switch-in frame by high-frequency switcher lines.
+        #       0327: whitelist "0327 " + cap high-frequency switcher tags (0295 sw cont/0322 sw/
+        #       0324 cur,lr,self/0325 pre,cont,tcont,kst) to <=6 + pid1 "0327 tc landed" cap16 in
+        #       _thread_continue. 2 files, 3 hunks, pure diag, no boot logic change.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1565,7 +1573,8 @@ jobs:
             0323-16t-post-switch-verify \
             0324-16t-current-thread-gate \
             0325-16t-pre-switch-pid1 \
-            0326-16t-thread-continue-hit
+            0326-16t-thread-continue-hit \
+            0327-16t-ring-noise-cap
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
