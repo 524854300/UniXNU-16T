@@ -1359,6 +1359,13 @@ jobs:
         #       (self:continuation, cap16, no pid1 gate) + "0328 gp1" (g_0292_pid1_thread:current_thread,
         #       cap4) to decide whether pid1 ever executes _thread_continue at all. 2 files, 2 hunks,
         #       pure diag, no boot logic change.
+        # 0329: 0328 screen version-stamped 0328 ("0297 p1cont=fffffe000736e698=_task_wait_to_return+0x0",
+        #       +0x58 vs 0327). Noise cap still active, yet "0328 tc any"/"0328 gp1"/"0326 tc hit"/
+        #       "0327 tc landed"/"0326 cc go" ALL absent. 0328 cap16/cap4 could be exhausted by early
+        #       boot threads before pid1 -> inconclusive. 0329: whitelist "0329 " + PERIODIC unconditional
+        #       _thread_continue entry mark "0329 tc ev" (n%32==0, no cap ceiling, self:continuation)
+        #       + "0329 gp1" (g_0292_pid1_thread:thread, cap4) on guaranteed-in-window thread_invoke pid1
+        #       branch. 2 files, 3 hunks, pure diag, no boot logic change.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1583,7 +1590,8 @@ jobs:
             0325-16t-pre-switch-pid1 \
             0326-16t-thread-continue-hit \
             0327-16t-ring-noise-cap \
-            0328-16t-tc-any-gate-check
+            0328-16t-tc-any-gate-check \
+            0329-16t-tc-periodic-mark
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"

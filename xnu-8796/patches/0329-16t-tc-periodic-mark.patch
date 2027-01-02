@@ -1,0 +1,54 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+index 6556fdd..82b8789 100644
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -813,7 +813,7 @@ kernel_debug_string_early(const char *message)
+ 			"0269 ", "0270 ", "0276 ", "pb 0283",
+ 			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
+ 			"0295 inv switch", "0295 sw cont", "0295 inv nostack",
+-			"0322 ", "0323 ", "0324 ", "0325 ", "0326 ", "0327 ", "0328 "
++			"0322 ", "0323 ", "0324 ", "0325 ", "0326 ", "0327 ", "0328 ", "0329 "
+ 		};
+ 		extern int cepheus_ufs_diag_quiet;
+ 		const char *d298_m = message ? message : "";
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index 34a4737..e66c0c5 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -3375,6 +3375,16 @@ need_stack:
+ 			    (uint64_t)(uintptr_t)__builtin_return_address(0));
+ 		}
+ 	}
++	/* 0329: pid1 gate confirmation on the thread_invoke path (guaranteed
++	 * in-window via 0297 p1cont evidence). Prints gate target vs pid1
++	 * actual pointer; cap4. */
++	if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
++		static uint64_t d329_gp1_n = 0;
++		if (++d329_gp1_n <= 4) {
++			d321_line("0329 gp1", (uint64_t)(uintptr_t)g_0292_pid1_thread,
++			    (uint64_t)(uintptr_t)thread);
++		}
++	}
+ 	/* 0297: pid1 saved-context PC dump (first instruction after switch-in) */
+ 	if (g_0292_pid1_thread && thread == (thread_t)(uintptr_t)g_0292_pid1_thread) {
+ 		static uint64_t d297_saved_n = 0;
+@@ -4344,6 +4354,19 @@ thread_continue(
+ 	thread_t        thread)
+ {
+ 	thread_t                self = current_thread();
++	/* 0329: PERIODIC unconditional _thread_continue entry mark (no cap
++	 * ceiling, n % 32 == 0). 0328 cap16/cap4 can be exhausted by early
++	 * boot threads before pid1 arrives, so its absence was inconclusive.
++	 * Periodic emission survives forever: any "0329 tc ev" proves
++	 * _thread_continue executes; its continuation field shows whether
++	 * pid1's _task_wait_to_return (0xfffffe000736e698) ever appears. */
++	{
++		static uint64_t d329_ev_n = 0;
++		if ((++d329_ev_n % 32) == 0) {
++			d321_line("0329 tc ev", (uint64_t)(uintptr_t)self,
++			    (uint64_t)(uintptr_t)self->continuation);
++		}
++	}
+ 	/* 0328: UNCONDITIONAL _thread_continue entry mark (no pid1 gate), cap16.
+ 	 * 0327 screen: noise cap worked (high-freq switcher lines <=2), ring now
+ 	 * holds 0297/0295/0293/0278/0324/0325, yet 0327 tc landed / 0326 tc hit /
