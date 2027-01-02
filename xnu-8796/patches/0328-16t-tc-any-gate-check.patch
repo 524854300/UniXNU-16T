@@ -1,0 +1,44 @@
+diff --git a/bsd/kern/kdebug.c b/bsd/kern/kdebug.c
+index dd9830a..6556fdd 100644
+--- a/bsd/kern/kdebug.c
++++ b/bsd/kern/kdebug.c
+@@ -813,7 +813,7 @@ kernel_debug_string_early(const char *message)
+ 			"0269 ", "0270 ", "0276 ", "pb 0283",
+ 			"0292 ", "0293 ", "0296 ", "0297 ", "0298 ",
+ 			"0295 inv switch", "0295 sw cont", "0295 inv nostack",
+-			"0322 ", "0323 ", "0324 ", "0325 ", "0326 ", "0327 "
++			"0322 ", "0323 ", "0324 ", "0325 ", "0326 ", "0327 ", "0328 "
+ 		};
+ 		extern int cepheus_ufs_diag_quiet;
+ 		const char *d298_m = message ? message : "";
+diff --git a/osfmk/kern/sched_prim.c b/osfmk/kern/sched_prim.c
+index 6e6617f..34a4737 100644
+--- a/osfmk/kern/sched_prim.c
++++ b/osfmk/kern/sched_prim.c
+@@ -4344,6 +4344,26 @@ thread_continue(
+ 	thread_t        thread)
+ {
+ 	thread_t                self = current_thread();
++	/* 0328: UNCONDITIONAL _thread_continue entry mark (no pid1 gate), cap16.
++	 * 0327 screen: noise cap worked (high-freq switcher lines <=2), ring now
++	 * holds 0297/0295/0293/0278/0324/0325, yet 0327 tc landed / 0326 tc hit /
++	 * 0326 cc go ALL absent -> refutes 0326 "ring truncation" theory. Decide
++	 * whether pid1 ever reaches _thread_continue at all: pid1 continuation is
++	 * _task_wait_to_return (0xfffffe000736e640). */
++	{
++		static uint64_t d328_tc_n = 0;
++		if (++d328_tc_n <= 16) {
++			d321_line("0328 tc any", (uint64_t)(uintptr_t)self,
++			    (uint64_t)(uintptr_t)self->continuation);
++		}
++	}
++	{
++		static uint64_t d328_gp1_n = 0;
++		if (++d328_gp1_n <= 4) {
++			d321_line("0328 gp1", (uint64_t)(uintptr_t)g_0292_pid1_thread,
++			    (uint64_t)(uintptr_t)current_thread());
++		}
++	}
+ 	/* 0318: unconditional low-freq _thread_continue entry mark (any thread) */
+ 	{
+ 		static uint64_t d318_tc_any = 0;

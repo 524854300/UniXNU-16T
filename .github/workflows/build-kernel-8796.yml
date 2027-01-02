@@ -1351,6 +1351,14 @@ jobs:
         #       0327: whitelist "0327 " + cap high-frequency switcher tags (0295 sw cont/0322 sw/
         #       0324 cur,lr,self/0325 pre,cont,tcont,kst) to <=6 + pid1 "0327 tc landed" cap16 in
         #       _thread_continue. 2 files, 3 hunks, pure diag, no boot logic change.
+        # 0328: 0327 screen version-stamped 0327 ("0297 p1cont=fffffe000736e640=_task_wait_to_return+0x0").
+        #       Noise cap worked: high-freq switcher lines <=2 each, ring holds 0297/0295/0293/0278/
+        #       0324/0325 multi-series; yet "0327 tc landed"/"0326 tc hit"/"0326 cc go" ALL absent ->
+        #       refutes 0326 "40-row ring truncation" theory. pid1 never reaches _thread_continue gate.
+        #       0328: whitelist "0328 " + UNCONDITIONAL _thread_continue entry mark "0328 tc any"
+        #       (self:continuation, cap16, no pid1 gate) + "0328 gp1" (g_0292_pid1_thread:current_thread,
+        #       cap4) to decide whether pid1 ever executes _thread_continue at all. 2 files, 2 hunks,
+        #       pure diag, no boot logic change.
         if: always()
         run: |
           LOG=dxb/build.log
@@ -1574,7 +1582,8 @@ jobs:
             0324-16t-current-thread-gate \
             0325-16t-pre-switch-pid1 \
             0326-16t-thread-continue-hit \
-            0327-16t-ring-noise-cap
+            0327-16t-ring-noise-cap \
+            0328-16t-tc-any-gate-check
           do
             if grep -q "Applying patch:.*${p}\.patch" "$LOG"; then
               echo "ok       ${p}"
